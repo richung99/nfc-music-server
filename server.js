@@ -241,6 +241,9 @@ app.get('/drive-audio/:fileId', auth.requireAuth, async (req, res) => {
 });
 
 // Serve the frontend (index.html + assets) from /public
+// Drive-backed library for signed-in users (see drive-library.js)
+if (MULTI_TENANT) app.use(require('./drive-library')(googleAuth.driveForUser));
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Album uploader utility

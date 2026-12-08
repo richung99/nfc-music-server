@@ -1,0 +1,126 @@
+// drive-library.js — serves a signed-in user's library from their Drive folder,
+// in the same shape as the local music/ folder: one subfolder per album holding
+// album.json, cover.jpg and the tracks. The player screens need no changes.
+const express = require('express');
+
+const DEFAULT_FOLDER = 'RETROCHUNG Library';
+const FOLDER_TYPE = 'application/vnd.google-apps.folder';
+const CACHE_MS = 5 * 60 * 1000;
+const TYPES = { m4a: 'audio/mp4', mp3: 'audio/mpeg', flac: 'audio/flac', jpg: 'image/jpeg' };
+
+module.exports = function driveLibrary(driveForUser) {
+  const router = express.Router();
+  const cache = new Map(); // userId -> { at, promise }
+
+  const quote = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  async function listAll(drive, q) {
+    const files = [];
+    let pageToken;
+    do {
+      const { data } = await drive.files.list({
+        q, pageToken, pageSize: 1000, fields: 'nextPageToken, files(id, name, mimeType, parents)',
+      });
+      files.push(...(data.files || []));
+      pageToken = data.nextPageToken;
+    } while (pageToken);
+    return files;
+  }
+
+  async function buildIndex(user) {
+    const drive = driveForUser(user);
+    let rootId = user.drive.folderId;
+    if (!rootId) {
+      const [root] = await listAll(drive,
+        `name = '${quote(DEFAULT_FOLDER)}' and mimeType = '${FOLDER_TYPE}' and 'me' in owners and trashed = false`);
+      if (!root) return new Map();
+      rootId = root.id;
+    }
+    const folders = await listAll(drive,
+      `'${quote(rootId)}' in parents and mimeType = '${FOLDER_TYPE}' and trashed = false`);
+    const albums = new Map();
+    // Query the files of 25 albums at a time to keep the request count low.
+    for (let i = 0; i < folders.length; i += 25) {
+      const group = folders.slice(i, i + 25);
+      const parents = group.map(f => `'${f.id}' in parents`).join(' or ');
+      const files = await listAll(drive, `(${parents}) and trashed = false`);
+      for (const folder of group) {
+        const byName = new Map(files.filter(f => f.parents.includes(folder.id)).map(f => [f.name, f.id]));
+        if (byName.has('album.json')) albums.set(folder.name, { files: byName, meta: null });
+      }
+    }
+    return albums;
+  }
+
+  function indexFor(user) {
+    const hit = cache.get(user.id);
+    if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise;
+    const promise = buildIndex(user);
+    cache.set(user.id, { at: Date.now(), promise });
+    promise.catch(() => cache.delete(user.id));
+    return promise;
+  }
+
+  async function loadAlbum(user, id) {
+    const entry = (await indexFor(user)).get(id);
+    if (!entry) return null;
+    if (!entry.meta) {
+      const { data } = await driveForUser(user).files.get(
+        { fileId: entry.files.get('album.json'), alt: 'media' }, { responseType: 'text' });
+      entry.meta = typeof data === 'string' ? JSON.parse(data.replace(/^﻿/, '')) : data;
+    }
+    const base = `/audio/${encodeURIComponent(id)}`;
+    return {
+      ...entry.meta,
+      id,
+      cover: `${base}/cover.jpg`,
+      tracks: entry.meta.tracks.map(t => ({ ...t, url: `${base}/${t.file}` })),
+    };
+  }
+
+  // Only signed-in users with Drive access are handled here; everyone else
+  // falls through to the local-folder routes.
+  router.use((req, res, next) => (req.user?.drive?.refreshToken ? next() : next('router')));
+
+  const wrap = fn => (req, res, next) => fn(req, res, next).catch(e => {
+    console.error('[drive]', e.message);
+    if (!res.headersSent) res.status(502).json({ error: `Google Drive: ${e.message}` });
+  });
+
+  router.get('/api/albums', wrap(async (req, res) => {
+    const ids = [...(await indexFor(req.user)).keys()];
+    const albums = [];
+    for (let i = 0; i < ids.length; i += 8) {
+      albums.push(...await Promise.all(ids.slice(i, i + 8).map(id => loadAlbum(req.user, id))));
+    }
+    res.json(albums.filter(Boolean));
+  }));
+
+  router.get('/api/album/:id', wrap(async (req, res) => {
+    const album = await loadAlbum(req.user, req.params.id);
+    if (!album) return res.status(404).json({ error: `Album "${req.params.id}" not found.` });
+    res.json(album);
+  }));
+
+  router.get('/audio/:albumId/:filename', wrap(async (req, res) => {
+    const entry = (await indexFor(req.user)).get(req.params.albumId);
+    const fileId = entry?.files.get(req.params.filename);
+    if (!fileId) return res.status(404).send('File not found');
+    const range = req.headers.range;
+    const upstream = await driveForUser(req.user).files.get(
+      { fileId, alt: 'media' },
+      { responseType: 'stream', headers: range ? { Range: range } : {} });
+    const header = name => upstream.headers.get?.(name) ?? upstream.headers[name];
+    res.status(upstream.status);
+    res.set('Accept-Ranges', 'bytes');
+    res.set('Content-Type', TYPES[req.params.filename.split('.').pop().toLowerCase()] || 'application/octet-stream');
+    for (const name of ['content-length', 'content-range']) {
+      if (header(name)) res.set(name, header(name));
+    }
+    upstream.data.on('error', () => res.destroy());
+    res.on('close', () => upstream.data.destroy());
+    upstream.data.pipe(res);
+  }));
+
+  return router;
+};
