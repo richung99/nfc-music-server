@@ -13,6 +13,7 @@ const cron    = require('node-cron');
 require('./build');
 
 const auth = require('./auth');
+const googleAuth = require('./google-auth');
 
 const app       = express();
 const HTTP_PORT  = process.env.PORT || 3000;
@@ -89,11 +90,11 @@ app.use(express.json());
 // Blocks every HTML page except login/signup until there's a session. APIs,
 // /audio and /upload check req.user themselves so they can 401 with JSON
 // instead of redirecting. Not indexed: see public/robots.txt.
-const PUBLIC_PAGES = new Set(['/login.html', '/signup.html', '/favicon.ico', '/robots.txt']);
+const PUBLIC_PAGES = new Set(['/login.html', '/favicon.ico', '/robots.txt']);
 const ASSET_EXT = /\.(css|js|png|jpg|jpeg|gif|svg|ico|wav|mp3|glb|woff2?|map)$/i;
 app.use((req, res, next) => {
   if (!MULTI_TENANT) return next();
-  if (req.path.startsWith('/api/') || req.path.startsWith('/audio/') || req.path.startsWith('/upload') || req.path.startsWith('/radio/')) return next();
+  if (req.path.startsWith('/api/') || req.path.startsWith('/audio/') || req.path.startsWith('/drive-audio/') || req.path.startsWith('/upload') || req.path.startsWith('/radio/') || req.path.startsWith('/auth/')) return next();
   if (PUBLIC_PAGES.has(req.path)) return next();
   if (req.user) return next();
   if (req.method === 'GET' && !ASSET_EXT.test(req.path)) {
@@ -102,26 +103,30 @@ app.use((req, res, next) => {
   next();
 });
 
-// ─── Auth routes ──────────────────────────────────────────────────────────────
-app.post('/api/signup', (req, res) => {
-  if (!MULTI_TENANT) return res.status(404).json({ error: 'Not available in single-household mode.' });
-  const { email, password, inviteCode } = req.body || {};
+// ─── Auth routes — Sign in with Google ────────────────────────────────────────
+// Login, invite-gating (via Google's Testing-mode test-user allowlist), and
+// Drive authorization all happen in this one redirect round trip.
+app.get('/auth/google', (req, res) => {
+  if (!MULTI_TENANT) return res.status(404).send('Not available in single-household mode.');
   try {
-    const user = auth.createUser(email, password, inviteCode);
-    req.session.userId = user.id;
-    res.json({ ok: true, email: user.email });
+    res.redirect(googleAuth.getAuthUrl());
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(500).send(`Google sign-in isn't configured: ${e.message}`);
   }
 });
 
-app.post('/api/login', (req, res) => {
-  if (!MULTI_TENANT) return res.status(404).json({ error: 'Not available in single-household mode.' });
-  const { email, password } = req.body || {};
-  const user = auth.authenticate(email, password);
-  if (!user) return res.status(401).json({ error: 'Incorrect email or password.' });
-  req.session.userId = user.id;
-  res.json({ ok: true, email: user.email });
+app.get('/auth/google/callback', async (req, res) => {
+  if (!MULTI_TENANT) return res.status(404).send('Not available in single-household mode.');
+  const { code, error } = req.query;
+  if (error) return res.redirect(`/login.html?error=${encodeURIComponent(error)}`);
+  try {
+    const user = await googleAuth.handleCallback(code);
+    req.session.userId = user.id;
+    res.redirect('/');
+  } catch (e) {
+    console.error('[auth] Google callback failed:', e.message);
+    res.redirect(`/login.html?error=${encodeURIComponent('Sign-in failed. If you are not on the test-user allowlist, Google will not let you sign in.')}`);
+  }
 });
 
 app.post('/api/logout', (req, res) => {
@@ -130,7 +135,107 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/api/me', (req, res) => {
   if (!MULTI_TENANT) return res.json({ multiTenant: false });
-  res.json({ multiTenant: true, email: req.user ? req.user.email : null });
+  if (!req.user) return res.json({ multiTenant: true, email: null });
+  res.json({
+    multiTenant: true,
+    email: req.user.email,
+    name: req.user.name,
+    picture: req.user.picture,
+    driveLinked: !!(req.user.drive && req.user.drive.refreshToken),
+    driveFolder: req.user.drive ? req.user.drive.folderName || null : null,
+  });
+});
+
+// ─── Drive library (multi-tenant mode) ────────────────────────────────────────
+// Lets a user point RETROCHUNG at a folder in their own Google Drive instead
+// of uploading files to this server — so their music never touches our disk
+// or storage bill. Read-only access only (drive.readonly scope).
+app.get('/api/drive/folders', auth.requireAuth, async (req, res) => {
+  try {
+    const drive = googleAuth.driveForUser(req.user);
+    const q = req.query.q ? `name contains '${String(req.query.q).replace(/'/g, "")}' and ` : '';
+    const result = await drive.files.list({
+      q: `${q}mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+      fields: 'files(id, name)',
+      pageSize: 25,
+    });
+    res.json({ folders: result.data.files || [] });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post('/api/drive/link', auth.requireAuth, async (req, res) => {
+  const { folderId } = req.body || {};
+  if (!folderId) return res.status(400).json({ error: 'folderId required' });
+  try {
+    const drive = googleAuth.driveForUser(req.user);
+    const folder = await drive.files.get({ fileId: folderId, fields: 'id, name' });
+    auth.saveDriveFolder(req.user.id, folder.data.id, folder.data.name);
+    res.json({ ok: true, folderName: folder.data.name });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.get('/api/drive/tracks', auth.requireAuth, async (req, res) => {
+  const folderId = req.user.drive && req.user.drive.folderId;
+  if (!folderId) return res.status(400).json({ error: 'No Drive folder linked yet.' });
+  try {
+    const drive = googleAuth.driveForUser(req.user);
+    const result = await drive.files.list({
+      q: `'${folderId}' in parents and trashed = false and (mimeType contains 'audio/' or name contains '.mp3' or name contains '.m4a' or name contains '.flac' or name contains '.wav')`,
+      fields: 'files(id, name, mimeType, size)',
+      pageSize: 500,
+    });
+    res.json({ tracks: result.data.files || [] });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// Streams one Drive-hosted audio file through to the browser, forwarding
+// Range requests so seeking/scrubbing works. The file is only reachable
+// through the requesting user's own drive.readonly token, so there's no
+// cross-account exposure: Drive itself 403s if they don't own/can't see it.
+app.get('/drive-audio/:fileId', auth.requireAuth, async (req, res) => {
+  try {
+    const drive = googleAuth.driveForUser(req.user);
+    const meta = await drive.files.get({ fileId: req.params.fileId, fields: 'size, mimeType, name' });
+    const size = parseInt(meta.data.size, 10);
+    const range = req.headers.range;
+
+    const reqOptions = { fileId: req.params.fileId, alt: 'media' };
+    const axiosConfig = { responseType: 'stream' };
+    if (range && size) {
+      axiosConfig.headers = { Range: range };
+    }
+
+    const driveRes = await drive.files.get(reqOptions, axiosConfig);
+
+    if (range && size) {
+      const [, startStr, endStr] = range.match(/bytes=(\d*)-(\d*)/) || [];
+      const start = startStr ? parseInt(startStr, 10) : 0;
+      const end = endStr ? parseInt(endStr, 10) : size - 1;
+      res.status(206);
+      res.set({
+        'Content-Range': `bytes ${start}-${end}/${size}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': end - start + 1,
+        'Content-Type': meta.data.mimeType || 'audio/mpeg',
+      });
+    } else {
+      res.set({
+        'Accept-Ranges': 'bytes',
+        'Content-Length': size,
+        'Content-Type': meta.data.mimeType || 'audio/mpeg',
+      });
+    }
+    driveRes.data.pipe(res);
+  } catch (e) {
+    console.error('[drive-audio] stream failed:', e.message);
+    res.status(400).json({ error: e.message });
+  }
 });
 
 // Serve the frontend (index.html + assets) from /public

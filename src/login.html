@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RETROCHUNG — Sign in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  :root{
+    --bg:#111111;--text:#f0ead6;
+    --muted:#8a8070;--gold:#c8a84b;--gold-dim:rgba(200,168,75,0.15);
+    --pixel:'Press Start 2P',monospace;--vt:'VT323',monospace;
+  }
+  html,body{width:100%;height:100%;background:#000;}
+  body{
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--vt);color:var(--text);
+    background:radial-gradient(ellipse at center, #1a1a1a 0%, #000 100%);
+  }
+  .card{
+    text-align:center;padding:48px 36px;
+    border:2px solid var(--gold-dim);border-radius:12px;
+    background:rgba(17,17,17,0.8);
+    max-width:360px;width:90%;
+  }
+  h1{
+    font-family:var(--pixel);font-size:16px;color:var(--gold);
+    letter-spacing:1px;margin-bottom:24px;line-height:1.8;
+  }
+  p{font-size:18px;color:var(--muted);margin-bottom:32px;}
+  .g-btn{
+    display:inline-flex;align-items:center;gap:12px;
+    background:#fff;color:#111;border:none;border-radius:6px;
+    padding:12px 24px;font-family:var(--vt);font-size:18px;
+    text-decoration:none;cursor:pointer;transition:transform .15s;
+  }
+  .g-btn:hover{transform:scale(1.03);}
+  .g-btn svg{width:20px;height:20px;}
+  .error{
+    margin-top:20px;color:#e07a5f;font-size:15px;
+    border-top:1px solid var(--gold-dim);padding-top:16px;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>RETROCHUNG</h1>
+    <p>Sign in to load your jukebox</p>
+    <a class="g-btn" href="/auth/google">
+      <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.1 18.9 12 24 12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.6 6.1 29.6 4 24 4c-7.7 0-14.3 4.4-17.7 10.7z"/><path fill="#4CAF50" d="M24 44c5.5 0 10.4-1.9 14.3-5.1l-6.6-5.6C29.6 35.1 26.9 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.6 5.1C9.6 39.5 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4.1 5.6l6.6 5.6C39.8 37.4 44 31.4 44 24c0-1.3-.1-2.7-.4-3.5z"/></svg>
+      Sign in with Google
+    </a>
+    <div id="err" class="error" style="display:none;"></div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const err = params.get('error');
+    if (err) {
+      const el = document.getElementById('err');
+      el.textContent = decodeURIComponent(err);
+      el.style.display = 'block';
+    }
+  </script>
+</body>
+</html>

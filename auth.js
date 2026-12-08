@@ -72,6 +72,66 @@ function findUserByEmail(email) {
 function findUserById(id) {
   return loadUsers().find(u => u.id === id) || null;
 }
+function findUserByGoogleId(googleId) {
+  return loadUsers().find(u => u.googleId === googleId) || null;
+}
+
+// ─── Google sign-in ───────────────────────────────────────────────────────────
+// Invite-gating is handled entirely by Google itself: the OAuth consent screen
+// stays in "Testing" status with an explicit test-user allowlist, so only
+// accounts you've added there can even complete sign-in. No invite code needed
+// here — if someone reaches the callback with a valid Google profile, Google
+// already let them through the gate.
+function findOrCreateGoogleUser({ googleId, email, name, picture }) {
+  let user = findUserByGoogleId(googleId);
+  if (user) {
+    // Keep profile fields fresh (name/picture/email can change on Google's side).
+    user.email = email || user.email;
+    user.name = name || user.name;
+    user.picture = picture || user.picture;
+    const users = loadUsers();
+    const idx = users.findIndex(u => u.id === user.id);
+    users[idx] = user;
+    saveUsers(users);
+    return user;
+  }
+
+  user = {
+    id: 'u-' + crypto.randomBytes(8).toString('hex'),
+    googleId,
+    email: String(email || '').toLowerCase(),
+    name: name || '',
+    picture: picture || '',
+    createdAt: new Date().toISOString(),
+    drive: null, // { refreshToken, folderId, folderName }
+  };
+  const users = loadUsers();
+  users.push(user);
+  saveUsers(users);
+
+  fs.mkdirSync(path.join(__dirname, 'music', user.id), { recursive: true });
+
+  return user;
+}
+
+// ─── Drive linking ────────────────────────────────────────────────────────────
+function saveDriveRefreshToken(userId, refreshToken) {
+  const users = loadUsers();
+  const user = users.find(u => u.id === userId);
+  if (!user) return;
+  user.drive = user.drive || {};
+  user.drive.refreshToken = refreshToken;
+  saveUsers(users);
+}
+function saveDriveFolder(userId, folderId, folderName) {
+  const users = loadUsers();
+  const user = users.find(u => u.id === userId);
+  if (!user) return;
+  user.drive = user.drive || {};
+  user.drive.folderId = folderId;
+  user.drive.folderName = folderName;
+  saveUsers(users);
+}
 
 function createUser(email, password, inviteCode) {
   email = String(email || '').trim().toLowerCase();
@@ -125,5 +185,7 @@ function requireAuth(req, res, next) {
 module.exports = {
   createInvite, findUnusedInvite,
   createUser, authenticate, findUserById, findUserByEmail,
+  findUserByGoogleId, findOrCreateGoogleUser,
+  saveDriveRefreshToken, saveDriveFolder,
   attachUser, requireAuth,
 };
