@@ -17,7 +17,9 @@ const fs   = require('fs');
 const path = require('path');
 
 const LASTFM_KEY = process.env.LASTFM_KEY;
-if (!LASTFM_KEY) throw new Error('LASTFM_KEY not set in environment. Copy .env.example to .env and add your key.');
+// Checked lazily inside fetchDiscoveries() instead of at require-time, so the
+// whole server doesn't crash on boot when this optional key isn't set — the
+// discovery feature just quietly does nothing instead.
 const DISCOVERIES_PATH = path.join(__dirname, 'discoveries.json');
 const MUSIC_DIR        = path.join(__dirname, 'music');
 
@@ -123,6 +125,10 @@ function saveSeenArtists(seenArtists, state) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 async function fetchDiscoveries() {
+  if (!LASTFM_KEY) {
+    console.log('[discoveries] LASTFM_KEY not set — skipping discovery fetch.');
+    return;
+  }
   console.log('[discoveries] Starting discovery fetch...');
 
   const libraryArtists = getLibraryArtists();
