@@ -31,8 +31,10 @@ module.exports = function driveLibrary(driveForUser) {
     const drive = driveForUser(user);
     let rootId = user.drive.folderId;
     if (!rootId) {
-      const [root] = await listAll(drive,
-        `name = '${quote(DEFAULT_FOLDER)}' and mimeType = '${FOLDER_TYPE}' and 'me' in owners and trashed = false`);
+      // Prefer the user's own folder; otherwise use one that was shared with them.
+      const named = `name = '${quote(DEFAULT_FOLDER)}' and mimeType = '${FOLDER_TYPE}' and trashed = false`;
+      let [root] = await listAll(drive, `${named} and 'me' in owners`);
+      if (!root) [root] = await listAll(drive, `${named} and sharedWithMe = true`);
       if (!root) return new Map();
       rootId = root.id;
     }
