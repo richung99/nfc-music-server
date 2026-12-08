@@ -89,13 +89,18 @@ module.exports = function driveLibrary(driveForUser) {
     if (!res.headersSent) res.status(502).json({ error: `Google Drive: ${e.message}` });
   });
 
-  router.get('/api/albums', wrap(async (req, res) => {
-    const ids = [...(await indexFor(req.user)).keys()];
+  async function listAlbums(user) {
+    const ids = [...(await indexFor(user)).keys()];
     const albums = [];
     for (let i = 0; i < ids.length; i += 8) {
-      albums.push(...await Promise.all(ids.slice(i, i + 8).map(id => loadAlbum(req.user, id))));
+      albums.push(...await Promise.all(ids.slice(i, i + 8).map(id => loadAlbum(user, id))));
     }
-    res.json(albums.filter(Boolean));
+    return albums.filter(Boolean);
+  }
+  router.listAlbums = listAlbums;
+
+  router.get('/api/albums', wrap(async (req, res) => {
+    res.json(await listAlbums(req.user));
   }));
 
   router.get('/api/album/:id', wrap(async (req, res) => {

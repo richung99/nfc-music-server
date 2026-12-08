@@ -55,19 +55,28 @@ const MIN_TRACK_DURATION_SEC = 45;  // filter out stingers, jingles, fanfares
 const MAX_TRACKS_PER_ALBUM   = 20;  // cap per album — diversity enforced by prompt
 const TRACKS_IN_PLAYLIST_PROMPT = 80; // total tracks sent to model per playlist call
 
-function loadFlatLibrary() {
+function readLocalAlbums() {
   if (!fs.existsSync(MUSIC_DIR)) return [];
   const albumIds = fs.readdirSync(MUSIC_DIR).filter(name => {
     try { return fs.statSync(path.join(MUSIC_DIR, name)).isDirectory(); }
     catch (e) { return false; }
   });
-  const flat = [];
+  const albums = [];
   for (const albumId of albumIds) {
     const metaPath = path.join(MUSIC_DIR, albumId, 'album.json');
     if (!fs.existsSync(metaPath)) continue;
     let album;
     try { album = JSON.parse(fs.readFileSync(metaPath, 'utf-8')); }
     catch (e) { continue; }
+    albums.push({ ...album, id: albumId });
+  }
+  return albums;
+}
+
+function loadFlatLibrary(albums = readLocalAlbums()) {
+  const flat = [];
+  for (const album of albums) {
+    const albumId = album.id;
 
     // Skip hidden albums (dev/sample albums excluded from gacha but still in library)
     if (album.hidden) continue;
@@ -538,6 +547,50 @@ async function generateBatch() {
   return { batchId: 'batch-'+Date.now(), generatedAt: Date.now(), playlists, regenerationTriggerAt: null };
 }
 
+// ─── Per-user batches (Drive libraries) ──────────────────────────────────────
+// No Ollama here: tracks are chosen from their mood/tempo/energy tags. Batches
+// are kept in memory, one per user.
+const userBatches = new Map(); // userKey -> batch
+
+function tagBatch(library) {
+  const playlists = assignCombos().map(combo => {
+    const pool = preFilterLibrary(combo, library);
+    const tracks = [...pool].sort(() => Math.random() - 0.5).slice(0, TRACKS_PER_PLAYLIST);
+    const title = s => s[0].toUpperCase() + s.slice(1);
+    return {
+      id: 'pl-' + Math.random().toString(36).slice(2, 10),
+      name: `${title(combo.mood)} ${title(combo.speed)} ${title(combo.setting)}`,
+      description: 'Picked from your library by mood, speed and setting.',
+      mood: combo.mood, speed: combo.speed, setting: combo.setting,
+      trackCount: tracks.length,
+      totalDuration: tracks.reduce((s, t) => s + (t.duration || 0), 0),
+      covers: [...new Set(tracks.map(t => t.albumId))].map(a => `/audio/${a}/cover.jpg`),
+      tracks: tracks.map(t => ({ title: t.title, artist: t.artist, albumTitle: t.albumTitle, duration: t.duration, url: `/audio/${t.albumId}/${t.file}` })),
+    };
+  });
+  return { batchId: 'batch-' + Date.now(), generatedAt: Date.now(), playlists, regenerationTriggerAt: null };
+}
+
+async function getUserState(userKey, loadAlbums) {
+  let batch = userBatches.get(userKey);
+  const expired = batch?.regenerationTriggerAt && Date.now() >= batch.regenerationTriggerAt + COOLDOWN_MS;
+  if (!batch || expired) {
+    const library = loadFlatLibrary(await loadAlbums());
+    // Don't remember an empty result, so albums show up as soon as they exist.
+    if (!library.length) return { batchId: 'empty', playlists: [], regenerationTriggerAt: null, isGenerating: false };
+    batch = tagBatch(library);
+    userBatches.set(userKey, batch);
+  }
+  return { ...batch, isGenerating: false };
+}
+
+async function markUserComplete(batchId, userKey, loadAlbums) {
+  await getUserState(userKey, loadAlbums);
+  const batch = userBatches.get(userKey);
+  if (batch && batch.batchId === batchId && !batch.regenerationTriggerAt) batch.regenerationTriggerAt = Date.now();
+  return getUserState(userKey, loadAlbums);
+}
+
 async function regenerateNow() {
   if (isGenerating) return generationPromise;
   isGenerating = true;
@@ -567,4 +620,4 @@ async function markComplete(batchId) {
   return { ...state, isGenerating };
 }
 
-module.exports = { getState, markComplete, regenerateNow, COOLDOWN_MS, BATCH_SIZE };
+module.exports = { getUserState, markUserComplete, getState, markComplete, regenerateNow, COOLDOWN_MS, BATCH_SIZE };

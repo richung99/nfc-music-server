@@ -242,7 +242,8 @@ app.get('/drive-audio/:fileId', auth.requireAuth, async (req, res) => {
 
 // Serve the frontend (index.html + assets) from /public
 // Drive-backed library for signed-in users (see drive-library.js)
-if (MULTI_TENANT) app.use(require('./drive-library')(googleAuth.driveForUser));
+const driveLib = MULTI_TENANT ? require('./drive-library')(googleAuth.driveForUser) : null;
+if (driveLib) app.use(driveLib);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -394,7 +395,9 @@ function userKeyFor(req) { return MULTI_TENANT ? req.user.id : null; }
 
 app.get('/api/gacha/batch', maybeRequireAuth, async (req, res) => {
   try {
-    const state = await gacha.getState(userKeyFor(req));
+    const state = driveLib && req.user.drive?.refreshToken
+      ? await gacha.getUserState(req.user.id, () => driveLib.listAlbums(req.user))
+      : await gacha.getState(userKeyFor(req));
     res.json(state);
   } catch (err) {
     console.error('gacha batch error:', err.message);
@@ -406,7 +409,9 @@ app.post('/api/gacha/complete', maybeRequireAuth, async (req, res) => {
   const { batchId } = req.body || {};
   if (!batchId) return res.status(400).json({ error: 'batchId is required' });
   try {
-    const state = await gacha.markComplete(batchId, userKeyFor(req));
+    const state = driveLib && req.user.drive?.refreshToken
+      ? await gacha.markUserComplete(batchId, req.user.id, () => driveLib.listAlbums(req.user))
+      : await gacha.markComplete(batchId, userKeyFor(req));
     res.json(state);
   } catch (err) {
     console.error('gacha complete error:', err.message);
