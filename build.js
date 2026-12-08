@@ -68,9 +68,16 @@ function copyOne(srcFile, outputPath) {
   console.log(`[build] Copied ${path.relative(__dirname, outputPath)}`);
 }
 
+// Hand-made assets (service worker, manifest, icons, model, sounds) are tracked
+// in static/ and copied into public/ as-is.
+const STATIC_DIR = path.join(__dirname, 'static');
+
 function build() {
   TARGETS.forEach(({ src, out }) => buildOne(src, out));
   STATIC_COPIES.forEach(({ src, out }) => copyOne(src, out));
+  if (fs.existsSync(STATIC_DIR)) {
+    fs.cpSync(STATIC_DIR, path.join(__dirname, 'public'), { recursive: true });
+  }
 }
 
 // Allow running directly: node build.js

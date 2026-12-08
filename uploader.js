@@ -44,7 +44,7 @@ function musicDirFor(req) {
 // just warns and continues without blocking the upload.
 const PYTHON_EXE = process.env.PYTHON_EXE
   || (process.platform === 'win32'
-      ? 'C:\\Users\\richu\\AppData\\Local\\Programs\\Python\\Python314\\python.exe'
+      ? 'C:\\Users\\richu\\AppData\\Local\\Programs\\Python\\Python312\\python.exe'
       : 'python3');
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'qwen2.5:14b';
 const OLLAMA_URL   = process.env.OLLAMA_URL   || 'http://localhost:11434';

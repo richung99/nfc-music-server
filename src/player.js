@@ -1,7 +1,16 @@
-// ── Remote debug logger ────────────────────────────────────────────────────────
-// Debug logging disabled — re-enable by restoring dbg() body
-function dbg(){}
-function dbgAudio(){}
+// ── Debug logger ──────────────────────────────────────────────────────────────
+// Local console logging only — the remote terminal-streaming setup used
+// during background-audio diagnosis has been removed now that we've settled
+// on a dedicated-browser-tab approach instead of chasing OS process survival.
+
+function dbg(msg, level='info'){
+  const t = new Date();
+  const ts = t.toTimeString().slice(0,8) + '.' + String(t.getMilliseconds()).padStart(3,'0');
+  console.log(`[${ts}] ${msg}`);
+}
+function dbgAudio(msg, level='info'){
+  dbg(`[audio] ${msg} (state=${audio?.readyState ?? '?'} paused=${audio?.paused} vis=${document.visibilityState})`, level);
+}
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
 function formatTime(secs){
@@ -185,6 +194,18 @@ async function loadAlbum(){
   playerEl.style.display='none';
   playerEl.dataset.ready='true';
   loadTrack(0, false);
+
+  // Tell service worker to pre-cache all tracks in the background
+  if('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    const albumId = getAlbumId();
+    navigator.serviceWorker.controller.postMessage({
+      type:    'CACHE_ALBUM',
+      albumId,
+      tracks:  album.tracks.map(t => ({ file: t.file })),
+      cover:   true,
+    });
+    dbg(`[sw] sent CACHE_ALBUM for ${albumId}`, 'info');
+  }
 }
 
 // ── Tracklist ──────────────────────────────────────────────────────────────────
@@ -408,6 +429,7 @@ function loadTrack(index, autoPlay=false){
   dbg(`loadTrack(${index}, autoPlay=${autoPlay}) "${trackName}"`, 'info');
   currentTrack=index;
   _nextTrackPreloaded = false;
+  _preloadedIndex = null; // allow preloading the new next track from this position
   if(_advanceTimer)   { clearTimeout(_advanceTimer);   _advanceTimer=null; }
   if(_heartbeatTimer) { clearTimeout(_heartbeatTimer); _heartbeatTimer=null; }
   nowPlayingTitle.textContent=trackName;
@@ -461,6 +483,7 @@ function setPlaying(state){
   statusBadge.classList.toggle('visible',state); statusDot.classList.toggle('active',state);
   statusText.textContent=state?'PLAYING':'PAUSED'; setGlowTarget(state); updateTracklistActive();
   if('mediaSession' in navigator) navigator.mediaSession.playbackState=state?'playing':'paused';
+  if(state) _startMsKeepAlive(); else _stopMsKeepAlive();
 }
 
 function togglePlay(){
@@ -536,6 +559,22 @@ function _startKeepalive(){
 
 
 let _nextTrackPreloaded  = false;
+let _preloadedIndex      = null;
+
+// Proactively fetch the next track well before the scheduler needs it, so the
+// service worker cache is warm and loadTrack() doesn't hit the network at the
+// critical moment — this matters most on a flaky connection right as the
+// screen locks, which is exactly when a live fetch is most likely to stall.
+function _preloadNextTrack(index){
+  if(index==null || index<0 || !album?.tracks[index]) return;
+  if(_preloadedIndex === index) return; // already preloading/preloaded this one
+  _preloadedIndex = index;
+  const url = `${window.location.origin}${album.tracks[index].url}`;
+  dbg(`preloading next track idx=${index} "${album.tracks[index].title}"`, 'info');
+  fetch(url)
+    .then(r => dbg(`preload complete idx=${index} status=${r.status}`, 'info'))
+    .catch(e => dbg(`preload FAILED idx=${index}: ${e.message}`, 'warn'));
+}
 
 function _getNextIndex(){
   if(loopMode===2) return currentTrack;
@@ -568,6 +607,10 @@ function _scheduleAdvance(remaining){
   if(!remaining || !isFinite(remaining) || remaining < 0) return;
 
   dbg(`scheduleAdvance: ${remaining.toFixed(1)}s remaining`, 'info');
+
+  // Start warming the cache for the next track once we're within 20s of the end —
+  // gives the fetch plenty of time to land before loadTrack actually needs it.
+  if(remaining <= 20) _preloadNextTrack(_getNextIndex());
 
   if(remaining <= 0.5){
     // At or past end — fire immediately
@@ -708,8 +751,16 @@ document.addEventListener('visibilitychange',()=>{
       })
       .catch(e=>{ dbg(`resume after visibilitychange FAILED: ${e.name}`, 'error'); markStalled(); });
   } else if(isPlaying && !audio.paused && audio.duration){
-    // Playing fine — just reschedule timer in case it was killed while hidden
     const remaining = audio.duration - audio.currentTime;
+
+    // Track ended while screen was locked and ended/scheduler both missed it
+    if(remaining <= 0.5){
+      dbg('screen wake — track ended while locked, advancing now', 'warn');
+      _advanceTrack();
+      return;
+    }
+
+    // Playing fine — just reschedule timer in case it was killed while hidden
     dbg(`screen wake — reschedule advance: ${remaining.toFixed(1)}s remaining`, 'info');
     _scheduleAdvance(remaining);
   }
@@ -729,10 +780,16 @@ function _msDebounce(fn){
 function updateMediaSession(){
   if(!('mediaSession' in navigator)||!album) return;
   const track=album.tracks[currentTrack];
+  dbg(`updateMediaSession track=${currentTrack} "${track.title}" isPlaying=${isPlaying}`, 'info');
   navigator.mediaSession.metadata=new MediaMetadata({
     title:track.title, artist:album.artist||'', album:album.title||'',
     artwork:[{src:window.location.origin+album.cover,sizes:'500x500',type:'image/jpeg'}]
   });
+  // Explicitly assert playbackState right alongside metadata — if there's ever
+  // a gap between metadata refresh and the 'playing' event's setPlaying() call,
+  // Android can briefly see no active state and drop the lock screen widget.
+  navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+
   navigator.mediaSession.setActionHandler('play', _msDebounce(()=>{
     dbg('MediaSession play', 'event');
     pendingResume=false;
@@ -754,6 +811,23 @@ function updateMediaSession(){
   navigator.mediaSession.setActionHandler('seekto', (d)=>{
     if(d.seekTime!==undefined){ dbg(`MediaSession seekto ${d.seekTime.toFixed(1)}`, 'event'); audio.currentTime=d.seekTime; }
   });
+}
+
+// Periodic keep-alive — re-assert MediaSession state while playing.
+// Guards against the OS silently dropping recognition of the session between
+// track transitions, especially while the screen is locked and the JS
+// execution context may be running on a throttled/irregular schedule.
+let _msKeepAliveTimer = null;
+function _startMsKeepAlive(){
+  if(_msKeepAliveTimer) return;
+  _msKeepAliveTimer = setInterval(()=>{
+    if(!isPlaying || !('mediaSession' in navigator)) return;
+    dbg('MediaSession keep-alive tick', 'info');
+    navigator.mediaSession.playbackState = 'playing';
+  }, 15000);
+}
+function _stopMsKeepAlive(){
+  if(_msKeepAliveTimer){ clearInterval(_msKeepAliveTimer); _msKeepAliveTimer=null; }
 }
 
 // ── Error display ──────────────────────────────────────────────────────────────
@@ -786,7 +860,38 @@ function showError(msg){
   function resize(){ const W=canvas.width=window.innerWidth, H=canvas.height=window.innerHeight; buildNoise(W,H); buildVignette(W,H); initShimmer(H); }
   resize(); window.addEventListener('resize',resize);
   let frame=0;
+
+  // Idle suspend — this decorative overlay redraws every frame regardless of
+  // playback state. If the page is open but idle (not playing, no interaction)
+  // for a while, stop it entirely rather than burning CPU/GPU for nothing.
+  // Screen-lock/hidden-tab already costs nothing (rAF doesn't fire when hidden);
+  // this specifically covers the "screen on, page open, nobody's listening" case.
+  let noiseActive = true;
+  let lastActivityTime = Date.now();
+  const IDLE_SUSPEND_MS = 5 * 60 * 1000; // 5 min idle suspends the overlay
+
+  function _markActivity(){
+    lastActivityTime = Date.now();
+    if(!noiseActive){
+      noiseActive = true;
+      dbg('idle noise overlay resumed', 'info');
+      requestAnimationFrame(draw);
+    }
+  }
+  document.addEventListener('click', _markActivity);
+  document.addEventListener('touchstart', _markActivity, {passive:true});
+  document.addEventListener('keydown', _markActivity);
+
+  setInterval(()=>{
+    if(isPlaying){ lastActivityTime = Date.now(); return; } // never idle while actually playing
+    if(noiseActive && (Date.now() - lastActivityTime) > IDLE_SUSPEND_MS){
+      noiseActive = false;
+      dbg('idle noise overlay suspended (no playback/interaction for 5min)', 'info');
+    }
+  }, 30000);
+
   function draw(){
+    if(!noiseActive) return; // stop the rAF chain entirely while idle
     requestAnimationFrame(draw); frame++;
     const W=canvas.width, H=canvas.height; ctx.clearRect(0,0,W,H);
     const bleedW=Math.min(W*0.06,30);

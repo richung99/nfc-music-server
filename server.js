@@ -51,23 +51,25 @@ function musicDirFor(req) {
   return path.join(__dirname, 'music', req.user.id);
 }
 
-// ─── Tailscale HTTPS cert ─────────────────────────────────────────────────────
-// Run: tailscale cert YOUR-MACHINE.tail1234.ts.net
-// Place the generated .crt and .key files in your project root
-// Set TAILSCALE_HOSTNAME in your environment or edit the line below
+// ─── SSL cert loading ─────────────────────────────────────────────────────────
 const TAILSCALE_HOSTNAME = process.env.TAILSCALE_HOSTNAME || '';
 let sslOptions = null;
-if (TAILSCALE_HOSTNAME) {
+
+// Try mkcert IP cert first (100.66.156.107.pem / 100.66.156.107-key.pem)
+const mkcertCert = path.join(__dirname, '100.66.156.107.pem');
+const mkcertKey  = path.join(__dirname, '100.66.156.107-key.pem');
+if (fs.existsSync(mkcertCert) && fs.existsSync(mkcertKey)) {
+  sslOptions = { cert: fs.readFileSync(mkcertCert), key: fs.readFileSync(mkcertKey) };
+  console.log('SSL certs loaded (mkcert IP cert)');
+} else if (TAILSCALE_HOSTNAME) {
+  // Fall back to Tailscale cert
   const certPath = path.join(__dirname, `${TAILSCALE_HOSTNAME}.crt`);
   const keyPath  = path.join(__dirname, `${TAILSCALE_HOSTNAME}.key`);
   if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
-    sslOptions = {
-      cert: fs.readFileSync(certPath),
-      key:  fs.readFileSync(keyPath),
-    };
+    sslOptions = { cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) };
     console.log(`SSL certs loaded for ${TAILSCALE_HOSTNAME}`);
   } else {
-    console.warn(`SSL cert files not found for ${TAILSCALE_HOSTNAME} - run: tailscale cert ${TAILSCALE_HOSTNAME}`);
+    console.warn(`SSL cert files not found for ${TAILSCALE_HOSTNAME}`);
   }
 }
 
@@ -356,13 +358,6 @@ app.get('/audio/:albumId/:filename', maybeRequireAuth, (req, res) => {
   });
 
   fs.createReadStream(filePath, { start, end }).pipe(res);
-});
-
-// ─── Browser debug log ────────────────────────────────────────────────────────
-app.post('/debug-log', (req, res) => {
-  const { ts, type, msg } = req.body || {};
-  console.log(`[browser ${ts||'?'}] [${(type||'info').toUpperCase()}] ${msg||JSON.stringify(req.body)}`);
-  res.sendStatus(200);
 });
 
 // ─── Radio files ──────────────────────────────────────────────────────────────
@@ -667,6 +662,13 @@ app.get('/api/discoveries/preview', async (req, res) => {
   } catch(e) {
     res.status(500).json({ error: e.message });
   }
+});
+
+// PWA files
+app.get('/sw.js', (req, res) => {
+  res.setHeader('Content-Type', 'application/javascript');
+  res.setHeader('Service-Worker-Allowed', '/');
+  res.sendFile(path.join(__dirname, 'public', 'sw.js'));
 });
 
 // Always start HTTP (for local access)
