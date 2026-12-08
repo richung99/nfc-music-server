@@ -29,7 +29,10 @@ const fs   = require('fs');
 const path = require('path');
 const http = require('http');
 
-const MUSIC_DIR    = path.join(__dirname, 'music');
+// __dirname is tools/ — the real music/ folder is one level up at the project
+// root. MUSIC_DIR env var overrides this for multi-tenant mode, where the
+// uploader needs to point this at one specific user's folder.
+const MUSIC_DIR    = process.env.MUSIC_DIR || path.join(__dirname, '..', 'music');
 const OLLAMA_URL   = process.env.OLLAMA_URL   || 'http://localhost:11434';
 const OLLAMA_MODEL = process.env.NAMING_MODEL || process.env.OLLAMA_MODEL || 'gemma3:12b';
 

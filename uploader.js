@@ -9,6 +9,9 @@ const { execFile, spawn } = require('child_process');
 const DISCOVERIES_PATH = path.join(__dirname, 'discoveries.json');
 
 function notifyUpload(albumId, title, artist) {
+  // Discovery system is a single shared feed — switched off per-account under
+  // multi-tenant mode so one user's uploads don't show up in another's feed.
+  if (process.env.MULTI_TENANT === '1') return;
   try {
     let state = { discoveries: [], generatedAt: null, uploads: [] };
     if (fs.existsSync(DISCOVERIES_PATH)) {
@@ -25,10 +28,24 @@ function notifyUpload(albumId, title, artist) {
 }
 
 const router = express.Router();
-const MUSIC_DIR = path.join(__dirname, 'music');
 
+// Multi-tenant: each account uploads into its own music/<userId>/ folder,
+// set by server.js (auth.requireAuth runs before this router is reached).
+// Single-household mode (no MULTI_TENANT): everyone shares music/, unchanged.
+const MULTI_TENANT = process.env.MULTI_TENANT === '1';
+function musicDirFor(req) {
+  if (!MULTI_TENANT) return path.join(__dirname, 'music');
+  return path.join(__dirname, 'music', req.user.id);
+}
+
+// PYTHON_EXE defaults to the victus Windows path only on Windows; a cloud
+// Linux droplet gets plain `python3` from PATH. Audio analysis is best-effort
+// either way — if the interpreter or script is missing, analyzeAlbum() below
+// just warns and continues without blocking the upload.
 const PYTHON_EXE = process.env.PYTHON_EXE
-  || 'C:\\Users\\richu\\AppData\\Local\\Programs\\Python\\Python314\\python.exe';
+  || (process.platform === 'win32'
+      ? 'C:\\Users\\richu\\AppData\\Local\\Programs\\Python\\Python314\\python.exe'
+      : 'python3');
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'qwen2.5:14b';
 const OLLAMA_URL   = process.env.OLLAMA_URL   || 'http://localhost:11434';
 
@@ -87,7 +104,7 @@ function cleanTitle(filename) {
 // ─── Enrichment: audio analysis ──────────────────────────────────────────────
 // Runs analyze-albums.py for a single album. Returns a promise that resolves
 // when the Python process exits. Output is streamed to server console.
-function analyzeAlbum(albumId) {
+function analyzeAlbum(albumId, musicDir) {
   return new Promise((resolve, reject) => {
     const scriptPath = path.join(__dirname, 'tools', 'analyze-albums.py');
     if (!fs.existsSync(scriptPath)) {
@@ -95,7 +112,7 @@ function analyzeAlbum(albumId) {
       return resolve();
     }
     console.log(`[uploader] Analyzing audio features for "${albumId}"...`);
-    const proc = spawn(PYTHON_EXE, [scriptPath, '--album', albumId], {
+    const proc = spawn(PYTHON_EXE, [scriptPath, '--album', albumId, '--music-dir', musicDir], {
       cwd: __dirname,
       env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
     });
@@ -118,17 +135,17 @@ function analyzeAlbum(albumId) {
 
 // ─── Enrichment: AI tag-tracks ────────────────────────────────────────────────
 // Calls tag-tracks.js logic for a single album via child process.
-function tagAlbum(albumId) {
+function tagAlbum(albumId, musicDir) {
   return new Promise((resolve) => {
-    const scriptPath = path.join(__dirname, 'tag-tracks.js');
+    const scriptPath = path.join(__dirname, 'tools', 'tag-tracks.js');
     if (!fs.existsSync(scriptPath)) {
-      console.warn('[uploader] tag-tracks.js not found — skipping AI tagging');
+      console.warn('[uploader] tools/tag-tracks.js not found — skipping AI tagging');
       return resolve();
     }
     console.log(`[uploader] AI tagging tracks for "${albumId}"...`);
     const proc = spawn(process.execPath, [scriptPath, '--album', albumId], {
       cwd: __dirname,
-      env: { ...process.env, OLLAMA_MODEL, OLLAMA_URL },
+      env: { ...process.env, OLLAMA_MODEL, OLLAMA_URL, MUSIC_DIR: musicDir },
     });
     proc.stdout.on('data', d => process.stdout.write(d));
     proc.stderr.on('data', d => process.stderr.write(d));
@@ -697,7 +714,8 @@ router.post('/process', (req, res) => {
       }
 
       // Create album directory — reject if already exists
-      const albumDir = path.join(MUSIC_DIR, albumId);
+      const musicDir = musicDirFor(req);
+      const albumDir = path.join(musicDir, albumId);
       if (fs.existsSync(albumDir)) {
         // Clean up temp files
         req.files.forEach(f => { try { fs.unlinkSync(f.path); } catch(_){} });
@@ -779,7 +797,7 @@ router.post('/process', (req, res) => {
       );
 
       // ── Auto-enrichment ───────────────────────────────────────────────────
-      await analyzeAlbum(albumId);
+      await analyzeAlbum(albumId, musicDir);
 
       // Notify other devices of new upload
       notifyUpload(albumId, title, artist || 'Unknown Artist');

@@ -1,6 +1,7 @@
 require('dotenv').config();
 
 const express = require('express');
+const session = require('express-session');
 const cors    = require('cors');
 const fs      = require('fs');
 const path    = require('path');
@@ -11,9 +12,43 @@ const cron    = require('node-cron');
 // Auto-build retrochung.html from src/ on every server start
 require('./build');
 
+const auth = require('./auth');
+
 const app       = express();
-const HTTP_PORT  = 3000;
+const HTTP_PORT  = process.env.PORT || 3000;
 const HTTPS_PORT = 8443;
+
+// ─── Multi-tenant mode ────────────────────────────────────────────────────────
+// Set MULTI_TENANT=1 for the public/invite-only deployment: gates everything
+// behind login and scopes each user to their own music/<userId>/ folder.
+// Leave unset for the original single-household victus setup — unauthenticated,
+// one shared music/ folder, exactly as before.
+const MULTI_TENANT = process.env.MULTI_TENANT === '1';
+
+if (!process.env.SESSION_SECRET && MULTI_TENANT) {
+  console.error('MULTI_TENANT=1 requires SESSION_SECRET to be set in .env — refusing to start with an insecure default.');
+  process.exit(1);
+}
+
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'dev-only-insecure-secret',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    maxAge: 90 * 24 * 60 * 60 * 1000, // 90 days
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.COOKIE_SECURE === '1', // set to 1 once served over HTTPS
+  },
+}));
+app.use(auth.attachUser);
+
+// Resolve the music directory for the current request: per-user under
+// multi-tenant mode, the single shared folder otherwise.
+function musicDirFor(req) {
+  if (!MULTI_TENANT) return path.join(__dirname, 'music');
+  return path.join(__dirname, 'music', req.user.id);
+}
 
 // ─── Tailscale HTTPS cert ─────────────────────────────────────────────────────
 // Run: tailscale cert YOUR-MACHINE.tail1234.ts.net
@@ -50,16 +85,64 @@ const RADIO_DIR = path.join(__dirname, 'public', 'radio');
 app.use(cors());
 app.use(express.json());
 
+// ─── Auth gate (multi-tenant mode only) ───────────────────────────────────────
+// Blocks every HTML page except login/signup until there's a session. APIs,
+// /audio and /upload check req.user themselves so they can 401 with JSON
+// instead of redirecting. Not indexed: see public/robots.txt.
+const PUBLIC_PAGES = new Set(['/login.html', '/signup.html', '/favicon.ico', '/robots.txt']);
+const ASSET_EXT = /\.(css|js|png|jpg|jpeg|gif|svg|ico|wav|mp3|glb|woff2?|map)$/i;
+app.use((req, res, next) => {
+  if (!MULTI_TENANT) return next();
+  if (req.path.startsWith('/api/') || req.path.startsWith('/audio/') || req.path.startsWith('/upload') || req.path.startsWith('/radio/')) return next();
+  if (PUBLIC_PAGES.has(req.path)) return next();
+  if (req.user) return next();
+  if (req.method === 'GET' && !ASSET_EXT.test(req.path)) {
+    return res.redirect('/login.html');
+  }
+  next();
+});
+
+// ─── Auth routes ──────────────────────────────────────────────────────────────
+app.post('/api/signup', (req, res) => {
+  if (!MULTI_TENANT) return res.status(404).json({ error: 'Not available in single-household mode.' });
+  const { email, password, inviteCode } = req.body || {};
+  try {
+    const user = auth.createUser(email, password, inviteCode);
+    req.session.userId = user.id;
+    res.json({ ok: true, email: user.email });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post('/api/login', (req, res) => {
+  if (!MULTI_TENANT) return res.status(404).json({ error: 'Not available in single-household mode.' });
+  const { email, password } = req.body || {};
+  const user = auth.authenticate(email, password);
+  if (!user) return res.status(401).json({ error: 'Incorrect email or password.' });
+  req.session.userId = user.id;
+  res.json({ ok: true, email: user.email });
+});
+
+app.post('/api/logout', (req, res) => {
+  req.session.destroy(() => res.json({ ok: true }));
+});
+
+app.get('/api/me', (req, res) => {
+  if (!MULTI_TENANT) return res.json({ multiTenant: false });
+  res.json({ multiTenant: true, email: req.user ? req.user.email : null });
+});
+
 // Serve the frontend (index.html + assets) from /public
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Album uploader utility
 const uploader = require('./uploader');
-app.use('/upload', uploader);
+app.use('/upload', MULTI_TENANT ? [auth.requireAuth, uploader] : uploader);
 
 // ─── Helper: load an album's metadata ─────────────────────────────────────────
-function loadAlbum(albumId) {
-  const albumDir = path.join(MUSIC_DIR, albumId);
+function loadAlbum(musicDir, albumId) {
+  const albumDir = path.join(musicDir, albumId);
   if (!fs.existsSync(albumDir)) return null;
 
   const metaPath = path.join(albumDir, 'album.json');
@@ -81,20 +164,25 @@ function loadAlbum(albumId) {
 }
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
+// maybeRequireAuth: a real 401/redirect gate in multi-tenant mode, a no-op
+// pass-through for the original single-household (victus) deployment.
+const maybeRequireAuth = MULTI_TENANT ? auth.requireAuth : (req, res, next) => next();
 
 // GET /api/albums
-// Returns a list of all albums (for a browse/library view later)
-app.get('/api/albums', (req, res) => {
-  if (!fs.existsSync(MUSIC_DIR)) {
+// Returns a list of all albums in the CURRENT USER's library (single shared
+// folder when not in multi-tenant mode).
+app.get('/api/albums', maybeRequireAuth, (req, res) => {
+  const musicDir = musicDirFor(req);
+  if (!fs.existsSync(musicDir)) {
     return res.json([]);
   }
 
-  const albums = fs.readdirSync(MUSIC_DIR)
+  const albums = fs.readdirSync(musicDir)
     .filter(name => {
-      const full = path.join(MUSIC_DIR, name);
+      const full = path.join(musicDir, name);
       return fs.statSync(full).isDirectory();
     })
-    .map(id => loadAlbum(id))
+    .map(id => loadAlbum(musicDir, id))
     .filter(Boolean); // drop any folders missing album.json
 
   res.json(albums);
@@ -103,8 +191,8 @@ app.get('/api/albums', (req, res) => {
 // GET /api/album/:id
 // Returns metadata + track list for a single album.
 // This is the endpoint your NFC tag URL will trigger.
-app.get('/api/album/:id', (req, res) => {
-  const album = loadAlbum(req.params.id);
+app.get('/api/album/:id', maybeRequireAuth, (req, res) => {
+  const album = loadAlbum(musicDirFor(req), req.params.id);
 
   if (!album) {
     return res.status(404).json({
@@ -117,9 +205,11 @@ app.get('/api/album/:id', (req, res) => {
 
 // GET /audio/:albumId/:filename
 // Streams audio files and images with range request support (needed for
-// seeking in the browser audio player).
-app.get('/audio/:albumId/:filename', (req, res) => {
-  const filePath = path.join(MUSIC_DIR, req.params.albumId, req.params.filename);
+// seeking in the browser audio player). Scoped to the requesting user's own
+// folder in multi-tenant mode — a track ID from someone else's library 404s,
+// it never falls through to another account's files.
+app.get('/audio/:albumId/:filename', maybeRequireAuth, (req, res) => {
+  const filePath = path.join(musicDirFor(req), req.params.albumId, req.params.filename);
 
   if (!fs.existsSync(filePath)) {
     return res.status(404).send('File not found');
@@ -186,23 +276,22 @@ app.get('/', (req, res) => {
 });
 
 // ─── Gacha slot machine ─────────────────────────────────────────────────────────
-// Standalone page — not yet linked from library.html. UI/interaction pass with
-// mock playlist data; real cache-backed generation lands in a follow-up.
-app.get('/gacha', (req, res) => {
+app.get('/gacha', maybeRequireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'gacha.html'));
 });
 
 // ─── Gacha playlist batch (background-curated, real tracks) ────────────────
-// See gacha-engine.js for the full design. In short: there's always a
-// current batch of 5 real, curated playlists shared by every device. A
-// device fetches the batch, picks one it hasn't pulled yet client-side, and
-// calls /complete once it's personally pulled all 5 — whichever device does
-// that FIRST starts the 30-minute countdown to the next curation run.
+// See gacha-engine.js. Per-user in multi-tenant mode: each account gets its
+// own batch of 5 curated playlists drawn from ITS OWN uploaded library, with
+// its own independent 30-minute cooldown. In single-household mode (no
+// MULTI_TENANT) userKey is null and everyone shares the one batch, same as
+// before.
 const gacha = require('./gacha-engine');
+function userKeyFor(req) { return MULTI_TENANT ? req.user.id : null; }
 
-app.get('/api/gacha/batch', async (req, res) => {
+app.get('/api/gacha/batch', maybeRequireAuth, async (req, res) => {
   try {
-    const state = await gacha.getState();
+    const state = await gacha.getState(userKeyFor(req));
     res.json(state);
   } catch (err) {
     console.error('gacha batch error:', err.message);
@@ -210,11 +299,11 @@ app.get('/api/gacha/batch', async (req, res) => {
   }
 });
 
-app.post('/api/gacha/complete', async (req, res) => {
+app.post('/api/gacha/complete', maybeRequireAuth, async (req, res) => {
   const { batchId } = req.body || {};
   if (!batchId) return res.status(400).json({ error: 'batchId is required' });
   try {
-    const state = await gacha.markComplete(batchId);
+    const state = await gacha.markComplete(batchId, userKeyFor(req));
     res.json(state);
   } catch (err) {
     console.error('gacha complete error:', err.message);
@@ -223,40 +312,43 @@ app.post('/api/gacha/complete', async (req, res) => {
 });
 
 // ─── Saved playlists (server-side, shared across all devices) ────────────────
-// Stored in saved-playlists.json at the project root. Persists across
-// sessions, browser clears, and device switches — anywhere on the home
-// network that can reach this server sees the same saved list.
-const SAVED_FILE = path.join(__dirname, 'saved-playlists.json');
-
-function loadSaved() {
-  try { return JSON.parse(fs.readFileSync(SAVED_FILE, 'utf-8')); }
+// One shared file in single-household mode; one file per user under
+// multi-tenant mode so accounts never see each other's saved playlists.
+function savedFileFor(req) {
+  if (!MULTI_TENANT) return path.join(__dirname, 'saved-playlists.json');
+  return path.join(__dirname, 'saved', `${req.user.id}.json`);
+}
+function loadSaved(req) {
+  try { return JSON.parse(fs.readFileSync(savedFileFor(req), 'utf-8')); }
   catch (e) { return []; }
 }
-function persistSaved(list) {
-  fs.writeFileSync(SAVED_FILE, JSON.stringify(list, null, 2));
+function persistSaved(req, list) {
+  const file = savedFileFor(req);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(list, null, 2));
 }
 
-app.get('/api/saved', (req, res) => {
-  res.json(loadSaved());
+app.get('/api/saved', maybeRequireAuth, (req, res) => {
+  res.json(loadSaved(req));
 });
 
-app.post('/api/saved', (req, res) => {
+app.post('/api/saved', maybeRequireAuth, (req, res) => {
   const playlist = req.body;
   if (!playlist?.id || !playlist?.name) {
     return res.status(400).json({ error: 'playlist must have id and name' });
   }
-  const list = loadSaved();
+  const list = loadSaved(req);
   if (list.some(p => p.id === playlist.id)) {
     return res.status(409).json({ error: 'already saved' });
   }
   list.unshift(playlist);
-  persistSaved(list);
+  persistSaved(req, list);
   res.json({ ok: true, count: list.length });
 });
 
-app.delete('/api/saved/:id', (req, res) => {
-  const list = loadSaved().filter(p => p.id !== req.params.id);
-  persistSaved(list);
+app.delete('/api/saved/:id', maybeRequireAuth, (req, res) => {
+  const list = loadSaved(req).filter(p => p.id !== req.params.id);
+  persistSaved(req, list);
   res.json({ ok: true, count: list.length });
 });
 
@@ -295,7 +387,7 @@ function applyRating(track, mood, mood_rating, setting, setting_rating) {
 // ─── POST /api/ratings/flush — batch aggregate pending ratings on new batch ───
 // Called by gacha.js when a new batchId is detected.
 // Accepts: { ratings: [{ albumId, file, mood, mood_rating, setting, setting_rating }] }
-app.post('/api/ratings/flush', (req, res) => {
+app.post('/api/ratings/flush', maybeRequireAuth, (req, res) => {
   const { ratings } = req.body;
   if(!Array.isArray(ratings) || !ratings.length)
     return res.json({ ok: true, processed: 0 });
@@ -310,9 +402,10 @@ app.post('/api/ratings/flush', (req, res) => {
 
   let processed = 0;
   let errors = 0;
+  const musicDir = musicDirFor(req);
 
   for(const [albumId, albumRatings] of Object.entries(byAlbum)){
-    const jsonPath = path.join(__dirname, 'music', albumId, 'album.json');
+    const jsonPath = path.join(musicDir, albumId, 'album.json');
     if(!fs.existsSync(jsonPath)){ errors++; continue; }
 
     let album;
@@ -342,9 +435,9 @@ app.post('/api/ratings/flush', (req, res) => {
 // Accepts: { mood, mood_rating (1-5), setting, setting_rating (1-5) }
 // Ratings translate to affinity nudges: 3=neutral, 1-2=negative, 4-5=positive
 const AFFINITY_NUDGE = 0.08; // how much one star away from midpoint shifts affinity
-app.patch('/api/track/:albumId/:file', (req, res) => {
+app.patch('/api/track/:albumId/:file', maybeRequireAuth, (req, res) => {
   const { albumId, file } = req.params;
-  const albumDir  = path.join(__dirname, 'music', albumId);
+  const albumDir  = path.join(musicDirFor(req), albumId);
   const jsonPath  = path.join(albumDir, 'album.json');
 
   if(!fs.existsSync(jsonPath))
@@ -389,6 +482,10 @@ app.get('/play/:id', (req, res) => {
 });
 
 // ─── Discovery system ─────────────────────────────────────────────────────────
+// Single shared discoveries.json scanning one global library — not yet
+// per-user-safe, so it's switched off entirely under MULTI_TENANT rather than
+// risk one account's listening/library data leaking into another's feed.
+// Worth rebuilding per-user later; out of scope for the initial multi-tenant pass.
 const { fetchDiscoveries }  = require('./fetch-discoveries');
 const DISCOVERIES_PATH      = path.join(__dirname, 'discoveries.json');
 
@@ -411,27 +508,30 @@ function notifyUpload(albumId, title, artist) {
   console.log(`[server] Upload notification added: ${artist} — ${title}`);
 }
 
-(async () => {
-  const state = getDiscoveryState();
-  if (!state) {
-    console.log('[discoveries] No discoveries.json found, running initial fetch...');
-    await fetchDiscoveries();
-    return;
-  }
-  const lastRun    = new Date(state.generatedAt).getTime();
-  const hoursSince = (Date.now() - lastRun) / (1000 * 60 * 60);
-  if (hoursSince >= 12) {
-    console.log(`[discoveries] Last run was ${Math.round(hoursSince)}h ago, running catch-up fetch...`);
-    await fetchDiscoveries();
-  } else {
-    console.log(`[discoveries] Last run was ${Math.round(hoursSince)}h ago, next run scheduled.`);
-  }
-})();
+if (!MULTI_TENANT) {
+  (async () => {
+    const state = getDiscoveryState();
+    if (!state) {
+      console.log('[discoveries] No discoveries.json found, running initial fetch...');
+      await fetchDiscoveries();
+      return;
+    }
+    const lastRun    = new Date(state.generatedAt).getTime();
+    const hoursSince = (Date.now() - lastRun) / (1000 * 60 * 60);
+    if (hoursSince >= 12) {
+      console.log(`[discoveries] Last run was ${Math.round(hoursSince)}h ago, running catch-up fetch...`);
+      await fetchDiscoveries();
+    } else {
+      console.log(`[discoveries] Last run was ${Math.round(hoursSince)}h ago, next run scheduled.`);
+    }
+  })();
 
-cron.schedule('0 9 * * *',  () => fetchDiscoveries(), { timezone: 'America/New_York' });
-cron.schedule('0 21 * * *', () => fetchDiscoveries(), { timezone: 'America/New_York' });
+  cron.schedule('0 9 * * *',  () => fetchDiscoveries(), { timezone: 'America/New_York' });
+  cron.schedule('0 21 * * *', () => fetchDiscoveries(), { timezone: 'America/New_York' });
+}
 
 app.get('/api/discoveries', (req, res) => {
+  if (MULTI_TENANT) return res.json({ discoveries: [], uploads: [], generatedAt: null });
   const state = getDiscoveryState();
   if (!state) return res.json({ discoveries: [], uploads: [], generatedAt: null });
   res.json({
@@ -462,17 +562,6 @@ app.get('/api/discoveries/preview', async (req, res) => {
   } catch(e) {
     res.status(500).json({ error: e.message });
   }
-});
-
-// GET /api/discoveries — returns raw data, no dismissed field (client handles per-device)
-app.get('/api/discoveries', (req, res) => {
-  const state = getDiscoveryState();
-  if (!state) return res.json({ discoveries: [], uploads: [], generatedAt: null });
-  res.json({
-    discoveries: state.discoveries || [],
-    uploads:     state.uploads     || [],
-    generatedAt: state.generatedAt || null,
-  });
 });
 
 // Always start HTTP (for local access)

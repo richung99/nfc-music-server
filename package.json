@@ -12,7 +12,9 @@
     "tag-tracks": "powershell -Command \"$env:NAMING_MODEL='gemma3:12b'; node tools\\tag-tracks.js\"",
     "start": "powershell -Command \"$env:TAILSCALE_HOSTNAME='victus.tail3a7b92.ts.net'; $env:OLLAMA_MODEL='qwen2.5:14b'; $env:NAMING_MODEL='gemma3:12b'; node server.js\"",
     "fresh-batch": "powershell -Command \"Remove-Item gacha-state.json -ErrorAction SilentlyContinue; $env:TAILSCALE_HOSTNAME='victus.tail3a7b92.ts.net'; $env:OLLAMA_MODEL='qwen2.5:14b'; $env:NAMING_MODEL='gemma3:12b'; node server.js\"",
-    "fresh-discovery": "powershell -Command \"Remove-Item discoveries.json -ErrorAction SilentlyContinue; $env:TAILSCALE_HOSTNAME='victus.tail3a7b92.ts.net'; $env:OLLAMA_MODEL='qwen2.5:14b'; $env:NAMING_MODEL='gemma3:12b'; node server.js\""
+    "fresh-discovery": "powershell -Command \"Remove-Item discoveries.json -ErrorAction SilentlyContinue; $env:TAILSCALE_HOSTNAME='victus.tail3a7b92.ts.net'; $env:OLLAMA_MODEL='qwen2.5:14b'; $env:NAMING_MODEL='gemma3:12b'; node server.js\"",
+    "start:cloud": "node server.js",
+    "create-invite": "node tools/create-invite.js"
   },
   "keywords": [],
   "author": "",
@@ -21,6 +23,7 @@
     "cors": "^2.8.6",
     "dotenv": "^16.0.0",
     "express": "^5.2.1",
+    "express-session": "^1.18.1",
     "multer": "^2.2.0",
     "music-metadata": "^11.13.0",
     "node-cron": "^4.5.0",
