@@ -164,8 +164,13 @@ function tagAlbum(albumId, musicDir) {
   });
 }
 
-// ─── GET /upload — serve the uploader UI ──────────────────────────────────────
+// ─── GET /upload — the flat step-by-step uploader (src/flat-upload.*) ──────────
 router.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'flat-upload.html'));
+});
+
+// ─── GET /upload/classic — the original single-form uploader ───────────────────
+router.get('/classic', (req, res) => {
   res.send(`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -718,7 +723,7 @@ router.post('/process', (req, res) => {
       const albumDir = path.join(musicDir, albumId);
       if (fs.existsSync(albumDir)) {
         // Clean up temp files
-        req.files.forEach(f => { try { fs.unlinkSync(f.path); } catch(_){} });
+        Object.values(req.files || {}).flat().forEach(f => { try { fs.unlinkSync(f.path); } catch(_){} });
         return res.status(409).json({
           error: `Album "${albumId}" already exists. Choose a different folder name or delete the existing album first.`
         });
