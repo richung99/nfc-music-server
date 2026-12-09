@@ -99,7 +99,7 @@ These are used by the frontend automatically, but useful to know:
 | `GET /api/albums` | List all albums |
 | `GET /api/album/:id` | Get metadata for one album |
 | `GET /audio/:id/:file` | Stream an audio file or image |
-| `GET /play/:id` | NFC landing page: the gacha-machine launcher (unlocks the album, then hands off to the player) |
+| `GET /play/:id` | NFC landing page: the gacha-machine launcher. Hold to power on, insert the token (token NFC card with the text record `rc:user:<name>`, two-finger hold on iPhone, click or space on desktop), then the capsule unlocks the album and the player takes over on the same page |
 | `GET /play/:id?skip=1` | Straight to the player, bypassing the launcher (used by the library and mixes) |
 
 ---

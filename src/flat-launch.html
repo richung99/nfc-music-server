@@ -6,17 +6,32 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
 <style>
+/* INJECT:flat-player.css */
+</style>
+<style>
 /* INJECT:flat-launch.css */
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js"}}</script>
 </head><body>
-<div id="phone">
-<div class="hd"><b>RETROCHUNG</b><span id="sub">CARD READ</span></div>
-<div id="stage"><canvas id="c"></canvas><div id="msg"></div><div id="hint">TOUCH TO PLAY</div></div>
-<div class="deck">
-<div class="pals" id="pals"></div></div>
+<!-- the gacha launcher; the player underneath takes over on this same page so the sound unlocked by the hold carries over -->
+<div id="lp">
+<div class="lhd"><b>RETROCHUNG</b><span id="sub">STANDBY</span></div>
+<div id="stage"><canvas id="c"></canvas><canvas id="ring" width="240" height="240"></canvas><div id="msg"></div><div id="hint"></div></div>
+<div class="ldeck"><div class="lpals" id="pals"></div></div>
 </div>
+<div id="phone" class="rc-hidden"><div id="app"></div></div>
+<audio id="audio" preload="auto"></audio>
+<script>window.RC_DEFER_PLAYER=true;</script>
+<script>
+/* INJECT:flat-icons.js */
+</script>
+<script>
+/* INJECT:flat-player.js */
+</script>
 <script type="module">
 /* INJECT:flat-launch.js */
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(()=>{});});}
 </script>
 </body></html>

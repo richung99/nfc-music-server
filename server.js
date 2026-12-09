@@ -668,9 +668,11 @@ app.get('/classic/play/gacha', (req, res) => {
 });
 
 // NFC tag URL: http://yourserver/play/ALBUM_ID
-// Scanning the tag opens the gacha-machine launcher (public/flat-launch.html):
-// the card is read, a capsule rolls down the rail and unlocks the album, then
-// its PLAY button hands off to the flat player at /play/ALBUM_ID?skip=1.
+// Scanning the tag opens the gacha-machine launcher (public/flat-launch.html), the
+// same steps as the original arcade: hold to power it on (which also unlocks sound),
+// insert the token (token NFC card, two-finger hold on iPhone, click/space on desktop),
+// then a capsule rolls down the rail and unlocks the album and the flat player takes
+// over on that same page so the music starts by itself.
 // The library, mixes and anything else that wants to play straight away
 // already link with ?skip=1, so they bypass the machine.
 app.get('/play/:id', (req, res) => {

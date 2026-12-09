@@ -260,7 +260,7 @@ function peekNext(){if(loopMode===2)return currentTrack;if(shuffleOn)return shuf
 
 audio.addEventListener('timeupdate',upd);
 audio.addEventListener('loadedmetadata',upd);
-audio.addEventListener('playing',()=>{setPlaying(true);if(audio.duration)_scheduleAdvance(audio.duration-audio.currentTime);});
+audio.addEventListener('playing',()=>{if(!album)return;setPlaying(true);if(audio.duration)_scheduleAdvance(audio.duration-audio.currentTime);});
 audio.addEventListener('pause',()=>{if(document.visibilityState!=='visible')return;
  if(_advanceTimer){clearTimeout(_advanceTimer);_advanceTimer=null;}if(_heartbeatTimer){clearTimeout(_heartbeatTimer);_heartbeatTimer=null;}
  if(!pendingResume&&isPlaying)setPlaying(false);});
@@ -333,10 +333,17 @@ document.addEventListener('click',e=>{
 });
 
 /* ---------- init ---------- */
-(async function init(){
- applyPal(S.pal);loadBuddy();
+// iOS only lets an <audio> element play once it has been played inside a touch. The NFC launcher calls this from its
+// hold gestures (with a silent clip) so the album can start by itself when the player takes over on the same page.
+let _primed=false;
+function primeAudio(){if(_primed||album)return;_primed=true;audio.src=`${location.origin}/silent.mp3`;const p=audio.play();
+ if(p&&p.then)p.then(()=>{audio.pause();audio.removeAttribute('src');audio.load();}).catch(()=>{_primed=false;});}
+async function init(){
+ S.pal=lsGet('rc_pal',S.pal);applyPal(S.pal);loadBuddy();
  await loadAll();
  if(!(await loadAlbum()))return;
  document.title=`${album.title} - RETROCHUNG`;
  loopMode=0;loadTrack(0,false);startMusicPlayback();
-})();
+}
+// The NFC launcher page sets RC_DEFER_PLAYER and starts the player itself after the unlock animation.
+if(window.RC_DEFER_PLAYER){window.RC_startPlayer=init;window.RC_primeAudio=primeAudio;}else init();
