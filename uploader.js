@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const googleAuth = require('./google-auth');
 const authStore = require('./auth');
 const driveUp = require('./drive-upload');
+const aiKeys = require('./ai-key');
 
 const DISCOVERIES_PATH = path.join(__dirname, 'discoveries.json');
 
@@ -820,6 +821,18 @@ router.post('/process', (req, res) => {
       );
 
       // ── Auto-enrichment ───────────────────────────────────────────────────
+      // AI tagging uses the user's own key and never blocks or fails an upload.
+      let aiState = 'none';
+      if (driveMode) {
+        const cred = aiKeys.get(req.user.id);
+        if (cred && tracks.length) {
+          try {
+            await require('./ai-tag').tagAlbum(cred, albumJson);
+            fs.writeFileSync(path.join(albumDir, 'album.json'), JSON.stringify(albumJson, null, 2));
+            aiState = 'tagged';
+          } catch (e) { aiState = e.code === 'limit' ? 'limit' : 'failed'; console.warn('[uploader] AI tagging skipped:', e.code || e.message); }
+        }
+      }
       if (driveMode) {
         await driveUp.uploadAlbum(drive, rootId, albumId, albumDir);
         if (req.app.locals.driveLib) req.app.locals.driveLib.invalidate(req.user.id);
@@ -834,6 +847,7 @@ router.post('/process', (req, res) => {
         success: true,
         albumId,
         trackCount: tracks.length,
+        ai: aiState,
         albumJson,
       });
 

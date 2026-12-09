@@ -398,12 +398,12 @@ app.get('/gacha', maybeRequireAuth, (req, res) => {
 const gacha = require('./gacha-engine');
 const aiKeys = require('./ai-key');
 
-// Optional AI playlist names with the user's own Anthropic API key. Multi-user
+// Optional AI (playlist names + track tagging) with the user's own key from Gemini, Groq, OpenRouter or Claude. Multi-user
 // mode only (single-household mode names playlists with the local Ollama model).
 const aiTries = new Map(); // userId -> recent save attempts, to stop key-guessing
 app.get('/api/ai-key', maybeRequireAuth, (req, res) => {
   if (!MULTI_TENANT) return res.json({ available: false });
-  res.json({ available: true, ...aiKeys.info(req.user.id) });
+  res.json({ available: true, ...aiKeys.info(req.user.id), providers: Object.keys(aiKeys.PROVIDERS) });
 });
 app.put('/api/ai-key', maybeRequireAuth, async (req, res) => {
   if (!MULTI_TENANT) return res.status(404).json({ error: 'Not available.' });
@@ -411,11 +411,11 @@ app.put('/api/ai-key', maybeRequireAuth, async (req, res) => {
   if (recent.length >= 5) return res.status(429).json({ error: 'TOO MANY TRIES' });
   aiTries.set(req.user.id, [...recent, now]);
   try {
-    await aiKeys.validateAndSave(req.user.id, req.body && req.body.key);
+    await aiKeys.validateAndSave(req.user.id, req.body && req.body.provider, req.body && req.body.key);
     gacha.resetNaming(req.user.id);
     res.json({ available: true, ...aiKeys.info(req.user.id) });
   } catch (e) {
-    const msg = { format: 'NOT AN ANTHROPIC KEY', rejected: 'KEY REJECTED', credits: 'KEY HAS NO CREDITS' }[e.code] || 'COULD NOT CHECK KEY';
+    const msg = { format: 'WRONG KIND OF KEY', rejected: 'KEY REJECTED', credits: 'KEY HAS NO CREDITS' }[e.code] || 'COULD NOT CHECK KEY';
     res.status(e.code === 'failed' || !e.code ? 502 : 400).json({ error: msg });
   }
 });

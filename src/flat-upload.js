@@ -17,7 +17,7 @@ const palsHTML=()=>`<div class="pals">${PAL.map((p,i)=>`<button data-pal="${i}" 
 
 const AUD=/\.(mp3|m4a|flac|wav|ogg|aac|opus)$/i;
 const NAMES=['AUDIO','COVER','INFO','SEND'];
-const F={t:'',a:'',y:'',g:''};let count=0;let files=[],cover=null,coverImg=null,coverUrl='',step=0,phase='idle',prog=0,focusF=null;
+const F={t:'',a:'',y:'',g:''};let count=0,aiS='none';let files=[],cover=null,coverImg=null,coverUrl='',step=0,phase='idle',prog=0,focusF=null;
 const esc=s=>String(s).replace(/"/g,'&quot;');
 const nice=n=>n.replace(/\.[^.]+$/,'').replace(/^\d+[\s._-]+/,'').replace(/_+/g,' ');
 const sortF=l=>[...l].filter(x=>AUD.test(x.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
@@ -33,12 +33,12 @@ function dither(cv,img){const W=48;cv.width=W;cv.height=W;const x=cv.getContext(
  const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];x.fillStyle=lit;
  for(let j=0;j<W;j++)for(let i=0;i<W;i++){const k=(j*W+i)*4,v=(d[k]*.3+d[k+1]*.59+d[k+2]*.11)/255;if(v>(B[(j%4)*4+i%4]+.5)/16)x.fillRect(i,j,1,1);}}
 function body(){
- if(phase==='done')return `<div class="empty">ALBUM SHELVED<br>${count} TRACKS</div>`;
+ if(phase==='done')return `<div class="empty">ALBUM SHELVED<br>${count} TRACKS<br><small>${({tagged:'AI TAGGED MOOD + SETTING',limit:'AI LIMIT HIT · NOT TAGGED',failed:'AI FAILED · NOT TAGGED'})[aiS]||'NO AI KEY · NOT TAGGED'}</small></div>`;
  if(step===0)return files.length?files.map((f,i)=>`<div class="tk"><b>${pad(i+1)}</b><i>${nice(f.name).toUpperCase()}</i><u data-a="rm" data-i="${i}">&times;</u></div>`).join('')+`<div class="tk more" data-a="pick"><b>+</b><i>ADD MORE</i></div>`:`<div class="empty tap" data-a="pick"><b>+</b>TAP TO ADD TRACKS<small>PICK AS MANY AS YOU WANT</small></div>`;
  if(step===1)return cover?`<div class="cvw"><img src="${coverUrl}" alt=""></div>`:`<div class="empty tap" data-a="cover"><b>+</b>TAP TO ADD ART</div>`;
  if(step===2)return [['t','TITLE'],['a','ARTIST'],['y','YEAR'],['g','GENRE']].map(([k,l])=>`<label class="row2 ${focusF===k?'on':''}"><span>${l}</span><input data-f="${k}" value="${esc(F[k])}" autocomplete="off" spellcheck="false" ${k==='y'?'inputmode="numeric" maxlength="4"':''}></label>`).join('')+`<div class="gen">${GENRES.map(g=>`<button class="gc ${F.g.trim().toUpperCase()===g?'on':''}" data-a="genre" data-g="${g}">${g}</button>`).join('')}</div>`;
  return `<div class="sum">${cover?`<div class="cvw s"><img src="${coverUrl}" alt=""></div>`:`<div class="cvw s"></div>`}<div class="tx">${(F.t||'UNTITLED').toUpperCase()}<small>${(F.a||'NO ARTIST').toUpperCase()}</small><small>${[F.y,F.g].filter(Boolean).join(' \u00b7 ').toUpperCase()||'&nbsp;'}</small><small>${files.length} TRACKS</small></div></div><canvas class="bars2" id="bars" width="60" height="6"></canvas>`;}
-function head2(){if(phase==='done')return['DONE','SHELVED'];if(phase==='up')return['SEND',Math.round(prog*100)+'%'];
+function head2(){if(phase==='done')return['DONE','SHELVED'];if(phase==='up')return prog>=1?['SAVING','SHELVING + AI TAGS']:['SEND',Math.round(prog*100)+'%'];
  return[['AUDIO','ADD TRACKS'],['COVER','ADD ART'],['INFO','NAME IT'],['SEND','CHECK + SEND']][step];}
 function render(){const [h1,tt]=head2(),n=need();
  $('#app').innerHTML=`<div class="hd"><b data-a="back" style="cursor:pointer">&#9664; LIB</b><div class="r">${palsHTML()}</div></div>
@@ -62,7 +62,7 @@ function send(){phase='up';prog=0;errMsg='';render();
   if(x.status===409)return fail('ALREADY ON THE SHELF');
   if(x.status===403&&r.error==='needs_drive_write'){reauth=true;return fail('RECONNECT DRIVE TO UPLOAD');}
   if(x.status===401||x.status===403||(x.responseURL&&/login|auth/.test(x.responseURL)))return fail('SIGN IN AGAIN');
-  if(x.status>=200&&x.status<300&&r.success){prog=1;count=r.trackCount||files.length;phase='done';render();}else fail((r.error||'UPLOAD FAILED').toUpperCase().slice(0,40));};
+  if(x.status>=200&&x.status<300&&r.success){prog=1;count=r.trackCount||files.length;aiS=r.ai||'none';phase='done';render();}else fail((r.error||'UPLOAD FAILED').toUpperCase().slice(0,40));};
  x.onerror=()=>fail('NO CONNECTION');x.send(fd);}
 document.addEventListener('input',e=>{const f=e.target.closest('[data-f]');if(!f)return;F[f.dataset.f]=f.value;focusF=f.dataset.f;errMsg='';const nx=document.querySelector('[data-a=next]');if(nx)nx.disabled=!can(2)||!F.t.trim();const l=$('.lcd.big .l3');if(l)l.innerHTML=(F.t.trim()?'':'ADD A TITLE TO CONTINUE')||'&nbsp;';});
 document.addEventListener('focusin',e=>{const f=e.target.closest('[data-f]');if(f){focusF=f.dataset.f;document.querySelectorAll('.row2').forEach(r=>r.classList.toggle('on',r.contains(f)));}});

@@ -149,19 +149,25 @@ async function doSpin(){if(SPC.busy||!batch||batch.isGenerating||!pullsLeft()||!
 function showReveal(){const p=SPC.pl;if(!p)return;spl(esc(p.name?'MIX':'MIX')+' &middot; '+(p.trackCount||0)+' TRK',fmtDur(p.totalDuration||0),esc(p.name).toUpperCase(),[p.mood,p.speed,p.setting].map(x=>NAMES[x]||'').join(' &middot; '),isSaved(p.id));}
 async function spinStar(){const p=SPC.pl;if(!p)return;tick(1300,.04);if(isSaved(p.id))await unsavePl(p.id);else await savePl(p);showReveal();}
 function closeSpin(){if(SPC.busy)return;$('#spin').className='';if(SPC.pulled){SPC.pulled=false;setGenre(MIXI);}}
-/* ---------- AI naming: the user's own Anthropic API key ---------- */
-function aiCard(msg){const on=AIK.set;
- $('#spin').innerHTML=`<div class="sp-card"><div class="sp-top"><b>AI NAMES</b><span class="sil">YOUR OWN KEY</span><button class="x" data-a="spclose" aria-label="Close">X</button></div>
- <div class="lcd"><i class="sw"></i><div class="l1"><span>NAMING</span><span></span></div><div class="tt">${msg?esc(msg[0]):on?'ON':'OFF'}</div><div class="l3">${msg?esc(msg[1]):on?'KEY ....'+esc(AIK.last4||''):'PASTE A KEY BELOW'}</div></div>
- <input id="aik" class="aiin" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-...">
- <a class="ailink" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">GET A KEY: CONSOLE.ANTHROPIC.COM</a>
+/* ---------- AI: the user's own key (Gemini / Groq / OpenRouter free, Claude paid) ---------- */
+const AIPV=[{k:'gemini',n:'GEMINI',f:'BEST PICK',u:'AISTUDIO.GOOGLE.COM/APIKEY',h:'https://aistudio.google.com/apikey',t:'RECOMMENDED · FREE · NO CARD',p:'AIza...'},
+ {k:'groq',n:'GROQ',f:'FREE',u:'CONSOLE.GROQ.COM/KEYS',h:'https://console.groq.com/keys',t:'FREE KEY · NO CARD',p:'gsk_...'},
+ {k:'openrouter',n:'OPENROUTER',f:'FREE',u:'OPENROUTER.AI/KEYS',h:'https://openrouter.ai/keys',t:'FREE MODELS · 50 A DAY',p:'sk-or-...'},
+ {k:'anthropic',n:'CLAUDE',f:'PAID',u:'CONSOLE.ANTHROPIC.COM/SETTINGS/KEYS',h:'https://console.anthropic.com/settings/keys',t:'BEST QUALITY · PAID',p:'sk-ant-...'}];
+let AIP=0;
+function aiCard(msg){const on=AIK.set,p=AIPV[AIP],live=on&&AIK.provider===p.k;
+ $('#spin').innerHTML=`<div class="sp-card"><div class="sp-top"><b>AI</b><span class="sil">YOUR OWN KEY</span><button class="x" data-a="spclose" aria-label="Close">X</button></div>
+ <div class="lcd"><i class="sw"></i><div class="l1"><span>AI · ${p.n}</span><span>${on?esc(AIK.name||''):'NO KEY'}</span></div><div class="tt">${msg?esc(msg[0]):live?'ON':'OFF'}</div><div class="tg"><span>TAGS</span><span>NAMES</span></div><div class="l3">${msg?esc(msg[1]):live?'KEY ....'+esc(AIK.last4||''):on?'USING '+esc(AIK.name||'')+' · PICK TO SWITCH':esc(p.t)}</div></div>
+ <div class="prov">${AIPV.map((x,i)=>`<button class="sk ${i===AIP?'on':''} ${on&&AIK.provider===x.k?'live':''}" data-a="aiprov" data-i="${i}"><i></i><b>${x.n}</b><em class="${x.k==='anthropic'?'pd':''}">${x.f}</em></button>`).join('')}</div>
+ <input id="aik" class="aiin" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${p.p}">
+ <a class="ailink" href="${p.h}" target="_blank" rel="noopener noreferrer"><span>GET A ${p.k==='anthropic'?'':'FREE '}KEY</span><b>${p.u} &#8599;</b></a>
  <div class="sp-b"><button class="key" data-a="spclose"><i></i>Close</button>${on?'<button class="key" data-a="airm"><i></i>Remove</button>':''}<button class="key ac" data-a="aisave"><i></i>Save</button></div></div>`;}
-function openAI(){const sp=$('#spin');sp.style.setProperty('--hh',$('.hd').offsetHeight+'px');sp.className='on';aiCard();}
+function openAI(){const sp=$('#spin');sp.style.setProperty('--hh',$('.hd').offsetHeight+'px');sp.className='on';if(AIK.set){const i=AIPV.findIndex(x=>x.k===AIK.provider);if(i>=0)AIP=i;}aiCard();}
 async function aiSave(){const el=$('#aik');const key=el&&el.value.trim();if(!key){aiCard(['NO KEY','PASTE A KEY BELOW']);return;}
  aiCard(['CHECKING','...']);
- try{const r=await fetch('/api/ai-key',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({key})});const d=await r.json();
+ try{const r=await fetch('/api/ai-key',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:AIPV[AIP].k,key})});const d=await r.json();
   if(!r.ok){aiCard(['FAILED',d.error||'TRY AGAIN']);return;}
-  AIK=d;aiCard(['KEY OK','NEXT MIXES GET AI NAMES']);document.querySelector('.aik')&&document.querySelector('.aik').classList.add('on');if(!document.querySelector('.aik'))$('#app').innerHTML=libHTML();}
+  AIK=d;aiCard(['KEY OK','TAGS + NAMES ON']);document.querySelector('.aik')&&document.querySelector('.aik').classList.add('on');if(!document.querySelector('.aik'))$('#app').innerHTML=libHTML();}
  catch(e){aiCard(['FAILED','NO CONNECTION']);}}
 async function aiRemove(){try{const r=await fetch('/api/ai-key',{method:'DELETE'});if(r.ok){AIK={available:true,set:false};const b=document.querySelector('.aik');if(b)b.classList.remove('on');aiCard(['REMOVED','']);}}catch(e){}}
 /* ---------- events ---------- */
@@ -182,7 +188,7 @@ function bindLib(){
 document.addEventListener('click',e=>{
  const pb=e.target.closest('.pals button');if(pb){applyPal(+pb.dataset.pal,true);return;}
  const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
- if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();});
+ if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='aiprov'){AIP=+a.dataset.i;aiCard();}else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();});
 document.addEventListener('click',e=>{if(e.target.id==='spin')closeSpin();});
 const QUIPS=['PLEASE STAND BY','DRUM RPM: ENOUGH','NO SHUFFLING WAS HARMED','PRESS ANY KEY. NOT THAT ONE.','NOW WITH 40% MORE KNOB','SERIOUSLY GOOD MUSIC ONLY'];
 setInterval(()=>{if(document.hidden||S.busy||GP.open||Date.now()-idleT<8000||!$('#lcd'))return;const a=curAl(),l3=$('#lcd .l3');if(l3&&a&&!a.mix){l3.textContent=QUIPS[Math.floor(Math.random()*QUIPS.length)];setTimeout(()=>{if(l3.isConnected)l3.textContent=a.a.toUpperCase();},2600);}idleT=Date.now();},3000);
