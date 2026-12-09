@@ -3,10 +3,11 @@
  * Runs at 9AM and 9PM via node-cron in server.js.
  * 1. Reads music library to get all unique artists
  * 2. Picks a random artist as seed
- * 3. Queries Last.fm for similar artists not in library
- * 4. For each similar artist, gets their top track
- * 5. Checks Deezer for a 30s preview — skips if unavailable
- * 6. Collects 3 valid tracks, writes to discoveries.json
+ * 3. Asks Deezer for artists related to it that are not in the library
+ * 4. For each, takes one of their top tracks that has a 30s preview
+ * 5. Collects 3 valid tracks, writes to discoveries.json
+ *
+ * Everything comes from Deezer's public catalog API, which needs no key or account.
  */
 
 'use strict';
@@ -16,21 +17,19 @@ require('dotenv').config();
 const fs   = require('fs');
 const path = require('path');
 
-const LASTFM_KEY = process.env.LASTFM_KEY; // read once at boot; enabled() re-checks
-// Checked lazily inside fetchDiscoveries() instead of at require-time, so the
-// whole server doesn't crash on boot when this optional key isn't set — the
-// discovery feature just quietly does nothing instead.
 const DISCOVERIES_PATH = path.join(__dirname, 'discoveries.json');
 const MUSIC_DIR        = path.join(__dirname, 'music');
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// ── Helpers ────────────────────────────────────────────────────────────
+
+const DEEZER = 'https://api.deezer.com';
 
 async function fetchJSON(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${url.replace(/api_key=[^&]+/, 'api_key=…')}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
   const j = await res.json();
-  // Last.fm answers 200 with {error, message} for a bad key or rate limit; Deezer with {error:{message}}.
-  if (j && j.error) throw new Error(`API error: ${j.message || (j.error && j.error.message) || j.error}`);
+  // Deezer answers 200 with {error:{message}} for rate limits and bad requests.
+  if (j && j.error) throw new Error(`API error: ${(j.error && j.error.message) || j.error}`);
   return j;
 }
 
@@ -60,55 +59,36 @@ function pickRandomArtist(artists) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-// ── Last.fm ───────────────────────────────────────────────────────────────────
+// ── Deezer ─────────────────────────────────────────────────────────────
 
-async function getSimilarArtists(artist) {
-  const url = `https://ws.audioscrobbler.com/2.0/?method=artist.getSimilar&artist=${encodeURIComponent(artist)}&api_key=${LASTFM_KEY}&format=json&limit=20`;
-  const data = await fetchJSON(url);
-  return (data.similarartists?.artist || []).map(a => ({
-    name: a.name,
-    match: parseFloat(a.match),
-  }));
+const norm = s => String(s || '').toLowerCase().trim();
+
+async function findArtistId(name) {
+  const data = await fetchJSON(`${DEEZER}/search/artist?q=${encodeURIComponent(name)}&limit=5`);
+  const hits = data.data || [];
+  const exact = hits.find(h => norm(h.name) === norm(name));
+  return (exact || hits[0] || {}).id || null;
 }
 
-async function getTopTrack(artist) {
-  const url = `https://ws.audioscrobbler.com/2.0/?method=artist.getTopTracks&artist=${encodeURIComponent(artist)}&api_key=${LASTFM_KEY}&format=json&limit=10`;
-  const data = await fetchJSON(url);
-  const tracks = data.toptracks?.track || [];
-  if (!tracks.length) return null;
-
-  // Pick randomly from top 5 rather than always taking #1
-  const pool = tracks.slice(0, 5);
-  const t    = pool[Math.floor(Math.random() * pool.length)];
-
-  let album = null;
-  try {
-    const infoUrl = `https://ws.audioscrobbler.com/2.0/?method=track.getInfo&artist=${encodeURIComponent(artist)}&track=${encodeURIComponent(t.name)}&api_key=${LASTFM_KEY}&format=json`;
-    const info = await fetchJSON(infoUrl);
-    album = info.track?.album?.title || null;
-  } catch(e) {}
-
-  return { title: t.name, album };
+// Artists Deezer considers related, most similar first.
+async function getRelatedArtists(artistId) {
+  const data = await fetchJSON(`${DEEZER}/artist/${artistId}/related?limit=30`);
+  return (data.data || []).map(a => ({ id: a.id, name: a.name }));
 }
 
-// ── Deezer ────────────────────────────────────────────────────────────────────
-
-async function getDeezerPreview(artist, track) {
-  const q = encodeURIComponent(`artist:"${artist}" track:"${track}"`);
-  const url = `https://api.deezer.com/search?q=${q}&limit=3`;
-  const data = await fetchJSON(url);
-  const results = data.data || [];
-  for (const r of results) {
-    if (r.preview && r.preview.length > 0) {
-      return {
-        previewUrl: r.preview.replace(/^http:\/\//, 'https://'),
-        albumTitle: r.album?.title || null,
-        albumCover: r.album?.cover_medium || null,
-        deezerUrl:  r.link || null,
-      };
-    }
-  }
-  return null;
+// One of the artist's top tracks that has a 30-second preview.
+async function getPreviewTrack(artistId) {
+  const data = await fetchJSON(`${DEEZER}/artist/${artistId}/top?limit=10`);
+  const withPreview = (data.data || []).filter(t => t.preview && t.preview.length > 0);
+  if (!withPreview.length) return null;
+  const t = withPreview.slice(0, 5)[Math.floor(Math.random() * Math.min(5, withPreview.length))];
+  return {
+    title:      t.title,
+    previewUrl: t.preview.replace(/^http:\/\//, 'https://'),
+    albumTitle: (t.album && t.album.title) || null,
+    albumCover: (t.album && t.album.cover_medium) || null,
+    deezerUrl:  t.link || null,
+  };
 }
 
 // ── Load / save seen artist history ──────────────────────────────────────────
@@ -125,16 +105,16 @@ function saveSeenArtists(seenArtists, state) {
   state.seenArtists = Array.from(seenArtists).slice(-HISTORY_SIZE);
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────────
+// ── Main ─────────────────────────────────────────────────────────────
 
 // Pure generator: given the artists a library holds and the artists already surfaced, find up to 3
 // new ones with a playable preview. Used for the shared household library and for each Drive user.
 async function generate(libraryArtists, seenArtists) {
-  const discoveries  = [];
-  const usedSeeds    = new Set();
+  const discoveries = [];
+  const usedSeeds   = new Set();
   // Exclude: library artists + previously surfaced artists
-  const usedArtists  = new Set([...libraryArtists, ...seenArtists]);
-  const artistArr    = Array.from(libraryArtists);
+  const usedArtists = new Set([...libraryArtists, ...seenArtists]);
+  const artistArr   = Array.from(libraryArtists);
 
   let attempts = 0;
   while (discoveries.length < 3 && attempts < 15) {
@@ -146,54 +126,43 @@ async function generate(libraryArtists, seenArtists) {
     usedSeeds.add(seedArtist);
     console.log(`[discoveries] Seed artist: ${seedArtist}`);
 
-    let similar;
+    let related;
     try {
-      similar = await getSimilarArtists(seedArtist);
+      const id = await findArtistId(seedArtist);
+      if (!id) { console.log(`[discoveries] ${seedArtist} not found on Deezer — skipping`); continue; }
+      await sleep(250);
+      related = await getRelatedArtists(id);
     } catch(e) {
-      console.error('[discoveries] Last.fm error:', e.message);
+      console.error('[discoveries] Deezer error:', e.message);
       continue;
     }
 
-    // Skip the top 5 most obvious similar artists — go deeper into the list
-    const candidates = similar
-      .slice(5)
-      .filter(a => !usedArtists.has(a.name.toLowerCase().trim()));
-
-    // Fall back to full list if skipping top 5 left nothing
-    const pool = candidates.length >= 3
-      ? candidates
-      : similar.filter(a => !usedArtists.has(a.name.toLowerCase().trim()));
+    // Skip the 5 most obvious matches — go deeper into the list
+    const fresh      = related.filter(a => !usedArtists.has(norm(a.name)));
+    const candidates = related.slice(5).filter(a => !usedArtists.has(norm(a.name)));
+    const pool       = candidates.length >= 3 ? candidates : fresh;
 
     for (const candidate of pool) {
       if (discoveries.length >= 3) break;
-      await sleep(300);
-
+      await sleep(250);
       try {
-        const topTrack = await getTopTrack(candidate.name);
-        if (!topTrack) continue;
-
-        await sleep(300);
-
-        const deezer = await getDeezerPreview(candidate.name, topTrack.title);
-        if (!deezer) {
-          console.log(`[discoveries] No Deezer preview for ${candidate.name} — skipping`);
+        const track = await getPreviewTrack(candidate.id);
+        if (!track) {
+          console.log(`[discoveries] No preview for ${candidate.name} — skipping`);
           continue;
         }
-
-        usedArtists.add(candidate.name.toLowerCase().trim());
-        seenArtists.add(candidate.name.toLowerCase().trim());
+        usedArtists.add(norm(candidate.name));
+        seenArtists.add(norm(candidate.name));
         discoveries.push({
           artist:     candidate.name,
           similarTo:  seedArtist,
-          match:      Math.round(candidate.match * 100),
-          track:      topTrack.title,
-          album:      deezer.albumTitle || topTrack.album,
-          albumCover: deezer.albumCover,
-          previewUrl: deezer.previewUrl,
-          deezerUrl:  deezer.deezerUrl,
+          track:      track.title,
+          album:      track.albumTitle,
+          albumCover: track.albumCover,
+          previewUrl: track.previewUrl,
+          deezerUrl:  track.deezerUrl,
         });
-
-        console.log(`[discoveries] Added: ${candidate.name} — ${topTrack.title} (via ${seedArtist})`);
+        console.log(`[discoveries] Added: ${candidate.name} — ${track.title} (via ${seedArtist})`);
         break;
       } catch(e) {
         console.log(`[discoveries] Error processing ${candidate.name}:`, e.message);
@@ -204,14 +173,11 @@ async function generate(libraryArtists, seenArtists) {
   return { discoveries, seedArtists: Array.from(usedSeeds).slice(0, discoveries.length), seen: seenArtists };
 }
 
-const enabled = () => !!process.env.LASTFM_KEY;
+// No key or account is needed, so the feed is always available.
+const enabled = () => true;
 
 // Single-household mode: library is music/, state is discoveries.json.
 async function fetchDiscoveries() {
-  if (!enabled()) {
-    console.log('[discoveries] LASTFM_KEY not set — skipping discovery fetch.');
-    return;
-  }
   console.log('[discoveries] Starting discovery fetch...');
   const libraryArtists = getLibraryArtists();
   if (libraryArtists.size === 0) {

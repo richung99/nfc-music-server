@@ -114,8 +114,8 @@ These are used by the frontend automatically, but useful to know:
 ## Discovery feed
 
 The bell in the library header opens up to 3 new artists (a track each, with a 30-second Deezer preview) found through
-Last.fm from artists you already own. There are no ratings or downloads on purpose; finding the album is up to you.
-Needs `LASTFM_KEY`. In household mode the shared feed refreshes at 9AM and 9PM (New York). With accounts, each person's
+Deezer's public catalog (no key or account needed) from artists you already own. There are no ratings or downloads on
+purpose; finding the album is up to you. In household mode the shared feed refreshes at 9AM and 9PM (New York). With accounts, each person's
 feed is built from their own Drive library the first time they open the app in each 9AM/9PM window (saved under
 `discoveries/`). Stored preview links expire, so the player asks `/api/discoveries/preview` for a fresh one when needed.
 
