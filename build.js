@@ -8,6 +8,7 @@ const SRC_DIR = path.join(__dirname, 'src');
 const TARGETS = [
   { src: 'template.html',      out: path.join(__dirname, 'public', 'retrochung.html') },
   { src: 'library-shell.html', out: path.join(__dirname, 'public', 'library.html')    },
+  { src: 'flat-library.html',  out: path.join(__dirname, 'public', 'flat.html')       },
 ];
 
 function buildOne(srcFile, outputPath) {
