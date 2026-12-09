@@ -49,7 +49,8 @@ const list=()=>S.gi===MIXI?mixList().filter(matchQ):S.gi===FAVI?AL.filter(a=>S.f
 const gcount=i=>i===0?AL.length:AL.filter(a=>a.g===GEN[i]).length;
 /* ---------- chrome ---------- */
 const palsHTML=()=>`<div class="pals">${PAL.map((p,i)=>`<button data-pal="${i}" aria-label="${p.n}" style="--p:${p.ac}" class="${i===S.pal?'on':''}"></button>`).join('')}</div>`;
-function libHTML(){return `<div class="hd"><b>RETROCHUNG</b><div class="r">${palsHTML()}</div></div><div class="lcd" id="lcd"></div>
+let AIK={available:false,set:false};
+function libHTML(){return `<div class="hd"><b>RETROCHUNG</b><div class="r">${AIK.available?`<button class="aik ${AIK.set?'on':''}" data-a="ai" aria-label="AI naming"><i></i>AI</button>`:''}${palsHTML()}</div></div><div class="lcd" id="lcd"></div>
 <div class="lab" style="margin-top:12px;display:flex;justify-content:space-between"><span>LIBRARY</span><span class="sil">hold genre &middot; slide &middot; release</span></div>
 <div class="keys" id="gk" style="margin-top:5px"><button class="key" id="gkey" style="touch-action:none;font-size:10px"><i></i><span id="gtx">ALL &#9662;</span></button><button class="key" data-g="${MIXI}" style="font-size:10px"><i></i>MIXES</button><button class="key" data-g="${FAVI}" style="font-size:10px"><i></i>FAVS</button></div>
 <input class="input" id="q" placeholder="SEARCH_" value="${esc(S.q)}" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -148,6 +149,21 @@ async function doSpin(){if(SPC.busy||!batch||batch.isGenerating||!pullsLeft()||!
 function showReveal(){const p=SPC.pl;if(!p)return;spl(esc(p.name?'MIX':'MIX')+' &middot; '+(p.trackCount||0)+' TRK',fmtDur(p.totalDuration||0),esc(p.name).toUpperCase(),[p.mood,p.speed,p.setting].map(x=>NAMES[x]||'').join(' &middot; '),isSaved(p.id));}
 async function spinStar(){const p=SPC.pl;if(!p)return;tick(1300,.04);if(isSaved(p.id))await unsavePl(p.id);else await savePl(p);showReveal();}
 function closeSpin(){if(SPC.busy)return;$('#spin').className='';if(SPC.pulled){SPC.pulled=false;setGenre(MIXI);}}
+/* ---------- AI naming: the user's own Anthropic API key ---------- */
+function aiCard(msg){const on=AIK.set;
+ $('#spin').innerHTML=`<div class="sp-card"><div class="sp-top"><b>AI NAMES</b><span class="sil">YOUR OWN KEY</span><button class="x" data-a="spclose" aria-label="Close">X</button></div>
+ <div class="lcd"><i class="sw"></i><div class="l1"><span>NAMING</span><span></span></div><div class="tt">${msg?esc(msg[0]):on?'ON':'OFF'}</div><div class="l3">${msg?esc(msg[1]):on?'KEY ....'+esc(AIK.last4||''):'PASTE A KEY BELOW'}</div></div>
+ <input id="aik" class="aiin" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-...">
+ <a class="ailink" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">GET A KEY: CONSOLE.ANTHROPIC.COM</a>
+ <div class="sp-b"><button class="key" data-a="spclose"><i></i>Close</button>${on?'<button class="key" data-a="airm"><i></i>Remove</button>':''}<button class="key ac" data-a="aisave"><i></i>Save</button></div></div>`;}
+function openAI(){const sp=$('#spin');sp.style.setProperty('--hh',$('.hd').offsetHeight+'px');sp.className='on';aiCard();}
+async function aiSave(){const el=$('#aik');const key=el&&el.value.trim();if(!key){aiCard(['NO KEY','PASTE A KEY BELOW']);return;}
+ aiCard(['CHECKING','...']);
+ try{const r=await fetch('/api/ai-key',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({key})});const d=await r.json();
+  if(!r.ok){aiCard(['FAILED',d.error||'TRY AGAIN']);return;}
+  AIK=d;aiCard(['KEY OK','NEXT MIXES GET AI NAMES']);document.querySelector('.aik')&&document.querySelector('.aik').classList.add('on');if(!document.querySelector('.aik'))$('#app').innerHTML=libHTML();}
+ catch(e){aiCard(['FAILED','NO CONNECTION']);}}
+async function aiRemove(){try{const r=await fetch('/api/ai-key',{method:'DELETE'});if(r.ok){AIK={available:true,set:false};const b=document.querySelector('.aik');if(b)b.classList.remove('on');aiCard(['REMOVED','']);}}catch(e){}}
 /* ---------- events ---------- */
 function bindLib(){
  $('#gk').onclick=e=>{const b=e.target.closest('[data-g]');if(!b||S.busy)return;tick(1200);setGenre(+b.dataset.g);};
@@ -166,13 +182,14 @@ function bindLib(){
 document.addEventListener('click',e=>{
  const pb=e.target.closest('.pals button');if(pb){applyPal(+pb.dataset.pal,true);return;}
  const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
- if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}});
+ if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();});
 document.addEventListener('click',e=>{if(e.target.id==='spin')closeSpin();});
 const QUIPS=['PLEASE STAND BY','DRUM RPM: ENOUGH','NO SHUFFLING WAS HARMED','PRESS ANY KEY. NOT THAT ONE.','NOW WITH 40% MORE KNOB','SERIOUSLY GOOD MUSIC ONLY'];
 setInterval(()=>{if(document.hidden||S.busy||GP.open||Date.now()-idleT<8000||!$('#lcd'))return;const a=curAl(),l3=$('#lcd .l3');if(l3&&a&&!a.mix){l3.textContent=QUIPS[Math.floor(Math.random()*QUIPS.length)];setTimeout(()=>{if(l3.isConnected)l3.textContent=a.a.toUpperCase();},2600);}idleT=Date.now();},3000);
 /* ---------- init ---------- */
 async function init(){
  $('#app').innerHTML=libHTML();applyPal(S.pal);
+ try{const r=await fetch('/api/ai-key');if(r.ok)AIK=await r.json();}catch(e){}
  let albums=[];try{const r=await fetch('/api/albums');if(!r.ok)throw new Error('SERVER '+r.status);albums=await r.json();}catch(e){lcdSet('RC-01','ERROR','CANNOT LOAD',esc(e.message||'OFFLINE'));}
  AL=albums.filter(a=>!a.hidden).map(mapAlbum);
  const gs=[...new Set(AL.map(a=>a.g).filter(g=>g&&g.toLowerCase()!=='developer'))].sort();

@@ -571,7 +571,59 @@ function tagBatch(library) {
   return { batchId: 'batch-' + Date.now(), generatedAt: Date.now(), playlists, regenerationTriggerAt: null };
 }
 
-async function getUserState(userKey, loadAlbums) {
+// ─── Optional AI names with the user's own Anthropic key (see ai-key.js) ─────
+const userNameHistory = new Map(); // userKey -> recent names
+function claudeNamingPrompt(playlists, recent) {
+  const sections = playlists.map((p, i) => {
+    const list = p.tracks.map(t => `  - ${t.artist} — "${cleanTitle(t.title)}"`).join('\n');
+    return `Playlist ${i + 1} (${p.mood}/${p.speed}/${p.setting}):\n${list}`;
+  }).join('\n\n');
+  const recentSection = recent.length
+    ? `\nRecently used names — avoid similar structures, phrasing, or scenarios:\n${recent.map(n => `- "${n}"`).join('\n')}\n` : '';
+  return `Name these ${playlists.length} playlists based on their track listings.
+
+${sections}
+${recentSection}
+Write each name like a note you typed in your phone at 1am, or a thought you had in the shower.
+Do not use artist names, genre names, underscores, hyphens, or describe what the music sounds like.
+All ${playlists.length} must be structurally different. One must be unexpected.
+Mostly lowercase, 2-8 words. ALL CAPS for one or two words MAX.
+Respond in English only.
+
+For the description: look only at the NAME you just wrote. One dry offhand sentence extending the joke. Not poetic. Not about the music.
+
+Respond with ONLY this JSON object:
+{"playlists":[{"name":"string","description":"string"}]}`;
+}
+async function nameBatchWithKey(userKey, batch, aiKey) {
+  const aiKeys = require('./ai-key');
+  batch.aiTried = true;
+  try {
+    const recent = (userNameHistory.get(userKey) || []).slice(-NAME_HISTORY_SIZE);
+    const text = await aiKeys.ask(aiKey, claudeNamingPrompt(batch.playlists, recent), 700);
+    const m = text.match(/\{[\s\S]*\}/);
+    const results = JSON.parse(m ? m[0] : text).playlists;
+    if (!Array.isArray(results)) throw new Error('unexpected reply');
+    const names = [];
+    batch.playlists.forEach((p, i) => {
+      const r = results[i];
+      if (!r || !r.name) return;
+      p.name = String(r.name).replace(/_/g, ' ').replace(/\b(?![A-Z]{2,})[A-Z][a-z]/g, s => s.toLowerCase()).slice(0, 80);
+      if (r.description) p.description = String(r.description).slice(0, 200);
+      names.push(p.name);
+    });
+    userNameHistory.set(userKey, [...recent, ...names].slice(-NAME_HISTORY_SIZE));
+    batch.aiNaming = 'on';
+  } catch (e) {
+    // Keep the templated names. Only the error kind is logged, never the key.
+    batch.aiNaming = e.code === 'rejected' ? 'rejected' : e.code === 'credits' ? 'credits' : 'failed';
+    console.warn('[gacha-engine] AI naming skipped:', e.code || e.message);
+  }
+}
+// Called when a user saves a new key: lets the current batch be named on next fetch.
+function resetNaming(userKey) { const b = userBatches.get(userKey); if (b) { b.aiTried = false; b.aiNaming = undefined; } }
+
+async function getUserState(userKey, loadAlbums, aiKey) {
   let batch = userBatches.get(userKey);
   const expired = batch?.regenerationTriggerAt && Date.now() >= batch.regenerationTriggerAt + COOLDOWN_MS;
   if (!batch || expired) {
@@ -581,14 +633,15 @@ async function getUserState(userKey, loadAlbums) {
     batch = tagBatch(library);
     userBatches.set(userKey, batch);
   }
+  if (aiKey && !batch.aiTried) await nameBatchWithKey(userKey, batch, aiKey);
   return { ...batch, isGenerating: false };
 }
 
-async function markUserComplete(batchId, userKey, loadAlbums) {
-  await getUserState(userKey, loadAlbums);
+async function markUserComplete(batchId, userKey, loadAlbums, aiKey) {
+  await getUserState(userKey, loadAlbums, aiKey);
   const batch = userBatches.get(userKey);
   if (batch && batch.batchId === batchId && !batch.regenerationTriggerAt) batch.regenerationTriggerAt = Date.now();
-  return getUserState(userKey, loadAlbums);
+  return getUserState(userKey, loadAlbums, aiKey);
 }
 
 async function regenerateNow() {
@@ -620,4 +673,4 @@ async function markComplete(batchId) {
   return { ...state, isGenerating };
 }
 
-module.exports = { getUserState, markUserComplete, getState, markComplete, regenerateNow, COOLDOWN_MS, BATCH_SIZE };
+module.exports = { resetNaming, getUserState, markUserComplete, getState, markComplete, regenerateNow, COOLDOWN_MS, BATCH_SIZE };

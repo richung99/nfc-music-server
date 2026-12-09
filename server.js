@@ -396,12 +396,40 @@ app.get('/gacha', maybeRequireAuth, (req, res) => {
 // MULTI_TENANT) userKey is null and everyone shares the one batch, same as
 // before.
 const gacha = require('./gacha-engine');
+const aiKeys = require('./ai-key');
+
+// Optional AI playlist names with the user's own Anthropic API key. Multi-user
+// mode only (single-household mode names playlists with the local Ollama model).
+const aiTries = new Map(); // userId -> recent save attempts, to stop key-guessing
+app.get('/api/ai-key', maybeRequireAuth, (req, res) => {
+  if (!MULTI_TENANT) return res.json({ available: false });
+  res.json({ available: true, ...aiKeys.info(req.user.id) });
+});
+app.put('/api/ai-key', maybeRequireAuth, async (req, res) => {
+  if (!MULTI_TENANT) return res.status(404).json({ error: 'Not available.' });
+  const now = Date.now(), recent = (aiTries.get(req.user.id) || []).filter(t => now - t < 60000);
+  if (recent.length >= 5) return res.status(429).json({ error: 'TOO MANY TRIES' });
+  aiTries.set(req.user.id, [...recent, now]);
+  try {
+    await aiKeys.validateAndSave(req.user.id, req.body && req.body.key);
+    gacha.resetNaming(req.user.id);
+    res.json({ available: true, ...aiKeys.info(req.user.id) });
+  } catch (e) {
+    const msg = { format: 'NOT AN ANTHROPIC KEY', rejected: 'KEY REJECTED', credits: 'KEY HAS NO CREDITS' }[e.code] || 'COULD NOT CHECK KEY';
+    res.status(e.code === 'failed' || !e.code ? 502 : 400).json({ error: msg });
+  }
+});
+app.delete('/api/ai-key', maybeRequireAuth, (req, res) => {
+  if (!MULTI_TENANT) return res.status(404).json({ error: 'Not available.' });
+  aiKeys.remove(req.user.id);
+  res.json({ available: true, set: false });
+});
 function userKeyFor(req) { return MULTI_TENANT ? req.user.id : null; }
 
 app.get('/api/gacha/batch', maybeRequireAuth, async (req, res) => {
   try {
     const state = driveLib && req.user.drive?.refreshToken
-      ? await gacha.getUserState(req.user.id, () => driveLib.listAlbums(req.user))
+      ? await gacha.getUserState(req.user.id, () => driveLib.listAlbums(req.user), aiKeys.get(req.user.id))
       : await gacha.getState(userKeyFor(req));
     res.json(state);
   } catch (err) {
@@ -415,7 +443,7 @@ app.post('/api/gacha/complete', maybeRequireAuth, async (req, res) => {
   if (!batchId) return res.status(400).json({ error: 'batchId is required' });
   try {
     const state = driveLib && req.user.drive?.refreshToken
-      ? await gacha.markUserComplete(batchId, req.user.id, () => driveLib.listAlbums(req.user))
+      ? await gacha.markUserComplete(batchId, req.user.id, () => driveLib.listAlbums(req.user), aiKeys.get(req.user.id))
       : await gacha.markComplete(batchId, userKeyFor(req));
     res.json(state);
   } catch (err) {

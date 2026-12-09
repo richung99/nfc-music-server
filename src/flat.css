@@ -94,3 +94,8 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
 .cov.im::before,.cov.im::after{display:none}
 .it .cov{width:48px;height:48px}
+
+.aik{display:flex;align-items:center;gap:5px;height:24px;padding:0 8px;border:1px solid var(--ln);background:var(--pn);border-radius:3px;color:var(--dm);font:700 9px 'Space Mono';letter-spacing:.14em}
+.aik i{width:6px;height:6px;border-radius:50%;background:var(--ln)}.aik.on{color:var(--tx)}.aik.on i{background:var(--ac);box-shadow:0 0 6px var(--ac)}
+.aiin{width:100%;height:38px;margin-top:10px;padding:0 10px;background:var(--lcdbg);border:1px solid var(--ln);border-radius:2px;color:var(--lcd);font:16px 'VT323','Space Mono',monospace;letter-spacing:.06em;outline:none}.aiin:focus{border-color:var(--ac)}
+.ailink{display:block;margin-top:8px;font:700 8px 'Space Mono';letter-spacing:.12em;color:var(--dm);text-decoration:none}

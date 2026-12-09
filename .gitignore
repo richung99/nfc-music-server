@@ -47,3 +47,4 @@ mosaic-test.js
 # OS
 .DS_Store
 Thumbs.db
+ai-keys.json
