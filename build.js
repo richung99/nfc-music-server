@@ -11,6 +11,7 @@ const TARGETS = [
   { src: 'flat-library.html',  out: path.join(__dirname, 'public', 'flat.html')       },
   { src: 'flat-player.html',   out: path.join(__dirname, 'public', 'flat-player.html') },
   { src: 'flat-upload.html',   out: path.join(__dirname, 'public', 'flat-upload.html') },
+  { src: 'flat-launch.html',   out: path.join(__dirname, 'public', 'flat-launch.html') },
 ];
 
 function buildOne(srcFile, outputPath) {

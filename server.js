@@ -668,9 +668,14 @@ app.get('/classic/play/gacha', (req, res) => {
 });
 
 // NFC tag URL: http://yourserver/play/ALBUM_ID
-// Serves the combined arcade + player experience
+// Scanning the tag opens the gacha-machine launcher (public/flat-launch.html):
+// the card is read, a capsule rolls down the rail and unlocks the album, then
+// its PLAY button hands off to the flat player at /play/ALBUM_ID?skip=1.
+// The library, mixes and anything else that wants to play straight away
+// already link with ?skip=1, so they bypass the machine.
 app.get('/play/:id', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'flat-player.html'));
+  const direct = req.query.skip !== undefined;
+  res.sendFile(path.join(__dirname, 'public', direct ? 'flat-player.html' : 'flat-launch.html'));
 });
 app.get('/classic/play/:id', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'retrochung.html'));
