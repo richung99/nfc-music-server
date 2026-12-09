@@ -18,7 +18,10 @@ const PAL=[
  {n:'ICE',bg:'#101214',pn:'#1a1d21',ln:'#2d3238',tx:'#e8ecef',dm:'#7f8891',ac:'#ffe066',fg:'#1a1500',lcd:'#e9f4ff',lb:'#07090b'}];
 const FONT="'LCD Serif','Songti SC','STSong','Noto Serif CJK SC','Source Han Serif SC','SimSun',serif",MONO="'Space Mono',ui-monospace,Menlo,monospace";
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h;};
-const st={pal:Math.min(PAL.length-1,Math.max(0,lsGet('rc_pal',0)|0)),phase:'idle',t0:0,rot:0,agit:0,u:0,tk:-1,chase:lsGet('rc_chase',true)!==false,L:12};
+const st={pal:Math.min(PAL.length-1,Math.max(0,lsGet('rc_pal',0)|0)),phase:'idle',t0:0,rot:0,agit:0,u:0,tk:-1,L:12};
+// iPhones/iPads have no Web NFC and Safari blocks audio until the screen is touched, so there the hand-off to the player waits for a touch (the original arcade asked for a two-finger hold). Android and desktop hand off by themselves.
+const NEEDTOUCH=!('NDEFReader' in window)&&('ontouchstart' in window||navigator.maxTouchPoints>0);
+let handoffT=null;
 let AL=[],TI=0,N=1;
 const elMsg=$('#msg');
 const say=t=>{elMsg.style.display='flex';elMsg.textContent=t;};
@@ -140,8 +143,8 @@ addEventListener('pointerdown',()=>{try{ac=ac||new(window.AudioContext||window.w
 const T={card:700,spin:1700,drop:600,roll:5000,open:1300};let spinFrom=0,spinTo=0,lastTick=-1,rollLast=0;
 const ease=t=>1-Math.pow(1-t,3),eio=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 const cardFrom=new V3(1.5,1.9,1.4),padW=new V3(.42,1.3,.62),chute=new V3(0,.98,.7),tmpq=new THREE.Quaternion(),ax=new V3();
-function begin(){st.phase='card';st.t0=performance.now();st.u=0;st.agit=0;st.tk=-1;st.rot=TI-st.L;cardM.visible=true;hero.visible=false;reveal.visible=false;hero.quaternion.identity();
- hero.userData.top.position.y=0;hero.userData.top.rotation.z=0;manual=false;beep(880,.08);setTimeout(()=>beep(1320,.14),90);$('#play').innerHTML='<i></i>SKIP &#9654;';$('#sub').textContent='CARD READ';}
+function begin(){clearTimeout(handoffT);$('#hint').classList.remove('on');st.phase='card';st.t0=performance.now();st.u=0;st.agit=0;st.tk=-1;st.rot=TI-st.L;cardM.visible=true;hero.visible=false;reveal.visible=false;hero.quaternion.identity();
+ hero.userData.top.position.y=0;hero.userData.top.rotation.z=0;beep(880,.08);setTimeout(()=>beep(1320,.14),90);$('#sub').textContent='CARD READ';}
 function step(now){const ph=st.phase,el=now-st.t0;
  if(ph==='card'){const f=Math.min(1,el/T.card),e=ease(f);cardM.position.lerpVectors(cardFrom,padW,e);cardM.position.y+=Math.sin(f*Math.PI)*.25;cardM.rotation.set(Math.PI/2,0,(1-e)*.6);
   if(f>=1){st.phase='spin';st.t0=now;beep(520,.05);spinFrom=st.rot;spinTo=TI;lastTick=Math.round(spinFrom);}}
@@ -154,30 +157,25 @@ function step(now){const ph=st.phase,el=now-st.t0;
   if(f>=1){st.phase='open';st.t0=now;hero.quaternion.identity();hero.position.set(.15,.31,2.38);beep(660,.08);}}
  else if(ph==='open'){const f=Math.min(1,el/T.open),a=ease(Math.min(1,f*1.6)),b=Math.max(0,(f-.3)/.7),e2=ease(b);
   hero.userData.top.position.y=a*.22;hero.userData.top.rotation.z=a*1.1;reveal.visible=b>0;if(b>0){reveal.scale.setScalar(Math.max(.02,e2));reveal.position.set(.15,.31+e2*.75,2.38);reveal.rotation.y=(1-e2)*3.2;}
-  if(f>=1){st.phase='done';st.t0=now;$('#play').innerHTML='<i></i>PLAY &#9654;';$('#sub').textContent='UNLOCKED';beep(990,.1);setTimeout(()=>beep(1480,.18),110);}}
+  if(f>=1){st.phase='done';st.t0=now;$('#sub').textContent='UNLOCKED';if(NEEDTOUCH)$('#hint').classList.add('on');else handoffT=setTimeout(()=>{location.href=PLAYURL;},2800);beep(990,.1);setTimeout(()=>beep(1480,.18),110);}}
  else if(ph==='done'){reveal.position.y=1.06+Math.sin(now/600)*.03;reveal.rotation.y=Math.sin(now/1100)*.18;}}
 /* ---------- camera: close on the machine, chase the capsule, frame the tray ---------- */
-const orb={tgt:new V3(0,2.0,.4),r:6.6,th:.2,ph:1.42};let manual=false,drag=null;const cv=$('#c');
-const CLOSE={tx:0,ty:2.0,tz:.4,r:6.6,th:.2,ph:1.42},WIDE={tx:.2,ty:1.6,tz:1.0,r:9.8,th:.38,ph:1.28};
-cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,m:0};manual=true;cv.setPointerCapture(e.pointerId);});
-cv.addEventListener('pointermove',e=>{if(!drag)return;drag.m+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);orb.th-=(e.clientX-drag.x)*.008;orb.ph=Math.max(.7,Math.min(1.75,orb.ph-(e.clientY-drag.y)*.006));drag.x=e.clientX;drag.y=e.clientY;});
-cv.addEventListener('pointerup',e=>{const d=drag;drag=null;if(d&&d.m<6&&st.phase==='done'){const rc=cv.getBoundingClientRect(),mp=new THREE.Vector2((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mp,cam);if(ray.intersectObject(reveal,false).length)location.href=PLAYURL;}});
+const orb={tgt:new V3(0,2.0,.4),r:6.6,th:.2,ph:1.42};const cv=$('#c');
+const CLOSE={tx:0,ty:2.0,tz:.4,r:6.6,th:.2,ph:1.42};
+// a tap anywhere on the machine once it has opened goes straight to the player (and is the touch iPhones need to start audio)
+cv.addEventListener('pointerup',()=>{if(st.phase==='done'){clearTimeout(handoffT);location.href=PLAYURL;}});
 function resize(){const s=$('#stage');renderer.setSize(s.clientWidth,s.clientHeight,false);cam.aspect=s.clientWidth/Math.max(1,s.clientHeight);cam.updateProjectionMatrix();}
 addEventListener('resize',resize);
-function setChase(on){st.chase=on;lsSet('rc_chase',on);$('#chase').classList.toggle('on',on);$('#chase').innerHTML='<i></i>CHASE CAM: '+(on?'ON':'OFF');}
-$('#chase').onclick=()=>setChase(!st.chase);
-$('#replay').onclick=()=>{if(st.phase==='card')return;begin();};
-$('#play').onclick=()=>{location.href=PLAYURL;};
 let pn=0;
 function frame(now){const dt=Math.min(.1,(now-pn)/1000||.016);pn=now;if(document.hidden){requestAnimationFrame(frame);return;}step(now);const ph=st.phase,k=1-Math.exp(-dt*5);
- const tray=ph==='open'||ph==='done',chasing=st.chase&&(ph==='drop'||ph==='roll');
+ const tray=ph==='open'||ph==='done',chasing=ph==='drop'||ph==='roll';
  if(tray||chasing){let tp,off;if(tray){tp=new V3(.15,.85,2.38);off=new V3(.25,.35,2.7);}else{tp=hero.position.clone();off=new V3(0,1.2,3.0).applyAxisAngle(new V3(0,1,0),.7-st.u*1.4);}
-  orb.tgt.lerp(tp,k);const rr=off.length(),pp=Math.acos(off.y/rr),tt=Math.atan2(off.x,off.z);let d=tt-orb.th;d=Math.atan2(Math.sin(d),Math.cos(d));orb.th+=d*k;orb.r+=(rr-orb.r)*k;orb.ph+=(pp-orb.ph)*k;manual=false;}
- else if(!manual){const g=(ph==='drop'||ph==='roll')?WIDE:CLOSE;orb.tgt.x+=(g.tx-orb.tgt.x)*k;orb.tgt.y+=(g.ty-orb.tgt.y)*k;orb.tgt.z+=(g.tz-orb.tgt.z)*k;orb.r+=(g.r-orb.r)*k;let d=g.th-orb.th;d=Math.atan2(Math.sin(d),Math.cos(d));orb.th+=d*k;orb.ph+=(g.ph-orb.ph)*k;}
+  orb.tgt.lerp(tp,k);const rr=off.length(),pp=Math.acos(off.y/rr),tt=Math.atan2(off.x,off.z);let d=tt-orb.th;d=Math.atan2(Math.sin(d),Math.cos(d));orb.th+=d*k;orb.r+=(rr-orb.r)*k;orb.ph+=(pp-orb.ph)*k;}
+ else{const g=CLOSE;orb.tgt.x+=(g.tx-orb.tgt.x)*k;orb.tgt.y+=(g.ty-orb.tgt.y)*k;orb.tgt.z+=(g.tz-orb.tgt.z)*k;orb.r+=(g.r-orb.r)*k;let d=g.th-orb.th;d=Math.atan2(Math.sin(d),Math.cos(d));orb.th+=d*k;orb.ph+=(g.ph-orb.ph)*k;}
  cam.position.set(orb.tgt.x+orb.r*Math.sin(orb.ph)*Math.sin(orb.th),orb.tgt.y+orb.r*Math.cos(orb.ph),orb.tgt.z+orb.r*Math.sin(orb.ph)*Math.cos(orb.th));cam.lookAt(orb.tgt);
  updateWheel();ring.scale.setScalar(ph==='card'?1+Math.sin(now/250)*.1:1);glow.intensity=ph==='roll'?1.6:1;
  drawLCD(now/1000);renderer.render(scene,cam);requestAnimationFrame(frame);}
-setChase(st.chase);applyPal();resize();
+applyPal();resize();
 (document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,900))]):Promise.resolve()).then(()=>{redrawAll();setTimeout(begin,500);});
 requestAnimationFrame(frame);
 window.__launch={st,begin,get N(){return N;}};
