@@ -826,15 +826,63 @@ if (!MULTI_TENANT) {
   cron.schedule('0 21 * * *', () => fetchDiscoveries(), { timezone: 'America/New_York' });
 }
 
-app.get('/api/discoveries', (req, res) => {
-  if (MULTI_TENANT) return res.json({ discoveries: [], uploads: [], generatedAt: null });
-  const state = getDiscoveryState();
-  if (!state) return res.json({ discoveries: [], uploads: [], generatedAt: null });
-  res.json({
-    discoveries: state.discoveries || [],
-    uploads:     state.uploads     || [],
-    generatedAt: state.generatedAt || null,
-  });
+// Household mode: one shared feed (discoveries.json), refreshed by the cron jobs above.
+// Multi-user mode: one feed per account, seeded from that person's own Drive library and
+// refreshed lazily in the same 9AM / 9PM (New York) windows, so nothing runs for idle accounts.
+const DISC_DIR = path.join(__dirname, 'discoveries');
+const discBusy = new Map(); // userId -> in-flight refresh
+function discSlot(now = Date.now()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23',
+  }).formatToParts(new Date(now)).map(x => [x.type, x.value]));
+  const day = Date.UTC(+p.year, +p.month - 1, +p.day) / 86400000;
+  // 9pm -> 9am is one window (the evening drop), 9am -> 9pm the other
+  return +p.hour >= 21 ? day * 2 + 1 : +p.hour >= 9 ? day * 2 : day * 2 - 1;
+}
+const discFile = id => path.join(DISC_DIR, `${String(id).replace(/[^\w-]/g, '_')}.json`);
+function discLoad(id) { try { return JSON.parse(fs.readFileSync(discFile(id), 'utf-8')); } catch (e) { return null; } }
+function discRefresh(user) {
+  if (discBusy.has(user.id)) return discBusy.get(user.id);
+  const job = (async () => {
+    const prev = discLoad(user.id) || {};
+    const state = { ...prev, tryAt: Date.now() };
+    try {
+      const artists = new Set();
+      for (const a of await driveLib.listAlbums(user)) {
+        if (a.artist) artists.add(String(a.artist).toLowerCase().trim());
+        for (const t of (a.tracks || [])) if (t.artist) artists.add(String(t.artist).toLowerCase().trim());
+      }
+      if (artists.size) {
+        const r = await require('./fetch-discoveries').generate(artists, new Set(prev.seenArtists || []));
+        if (r.discoveries.length) {
+          state.discoveries = r.discoveries; state.generatedAt = new Date().toISOString(); state.slot = discSlot();
+          state.seenArtists = [...r.seen].slice(-require('./fetch-discoveries').HISTORY_SIZE);
+        }
+      }
+    } catch (err) { console.error(`[discoveries] refresh failed for ${user.id}:`, err.message); }
+    fs.mkdirSync(DISC_DIR, { recursive: true });
+    fs.writeFileSync(discFile(user.id), JSON.stringify(state, null, 2));
+  })().finally(() => discBusy.delete(user.id));
+  discBusy.set(user.id, job);
+  return job;
+}
+
+app.get('/api/discoveries', maybeRequireAuth, (req, res) => {
+  const empty = { discoveries: [], uploads: [], generatedAt: null };
+  if (!require('./fetch-discoveries').enabled()) return res.json({ ...empty, enabled: false });
+  if (!MULTI_TENANT) {
+    const state = getDiscoveryState();
+    return res.json({ enabled: true, discoveries: (state && state.discoveries) || [], uploads: (state && state.uploads) || [], generatedAt: (state && state.generatedAt) || null });
+  }
+  const u = req.user;
+  if (!driveLib || !u.drive || !u.drive.refreshToken) return res.json({ ...empty, enabled: true, needsDrive: true });
+  const st = discLoad(u.id);
+  let refreshing = discBusy.has(u.id);
+  // Stale = nothing yet for the current 9AM/9PM window. Retry a failed attempt at most every 30 minutes.
+  if (!refreshing && (!st || st.slot !== discSlot()) && Date.now() - ((st && st.tryAt) || 0) > 30 * 60 * 1000) {
+    discRefresh(u); refreshing = true;
+  }
+  res.json({ enabled: true, discoveries: (st && st.discoveries) || [], uploads: [], generatedAt: (st && st.generatedAt) || null, refreshing });
 });
 
 // ─── Debug catch-all ──────────────────────────────────────────────────────────
@@ -843,7 +891,8 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/api/discoveries/preview', async (req, res) => {
+// Deezer preview links are signed and expire, so the player asks for a fresh one when a stored link stops working.
+app.get('/api/discoveries/preview', maybeRequireAuth, async (req, res) => {
   const { artist, track } = req.query;
   if (!artist || !track) return res.status(400).json({ error: 'missing artist or track' });
   try {

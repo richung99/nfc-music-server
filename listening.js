@@ -21,6 +21,8 @@ const FOLDER_TYPE = 'application/vnd.google-apps.folder';
 const SYNC_DELAY_MS = 2 * 60 * 1000;
 const RETRY_MS = 5 * 60 * 1000;
 const PLAY_SECONDS = 30;
+// Things done in the app that aren't listens. Same log, same upsert-by-id, so they sync to Drive too.
+const ACTS = ['spin', 'spin-save', 'mix-play', 'discovery-open', 'discovery-preview', 'card-write'];
 
 const str = (v, n) => String(v == null ? '' : v).slice(0, n);
 const keyOf = s => String(s).replace(/[^\w-]/g, '_').slice(0, 80) || 'household';
@@ -43,6 +45,10 @@ function clean(e) {
   if (!/^[\w-]{8,64}$/.test(id)) return null;
   const t = Math.round(Number(e.t));
   if (!(t > 1.5e12) || t > Date.now() + 86400000) return null;
+  if (e.act !== undefined) {
+    if (!ACTS.includes(e.act)) return null;
+    return { v: 2, id, t, tz: Math.max(-900, Math.min(900, parseInt(e.tz, 10) || 0)), act: e.act, ref: str(e.ref, 200) || undefined, sess: str(e.sess, 40) || undefined };
+  }
   const dur = Math.max(0, Math.min(36000, Number(e.dur) || 0));
   let sec = Math.max(0, Math.min(6 * 3600, Number(e.sec) || 0));
   if (dur > 0) sec = Math.min(sec, dur + 2);
@@ -79,6 +85,7 @@ function clean(e) {
 function fold(map, e) {
   const old = map.get(e.id);
   if (!old) { map.set(e.id, e); return true; }
+  if (e.act) return false; // an action is recorded once; a retry is a no-op
   // A listen only ever grows; a report that just adds the ending (same seconds) still counts.
   if (e.sec <= old.sec && !(e.end && !old.end)) return false;
   map.set(e.id, { ...old, ...e, sec: Math.max(old.sec, e.sec) });
@@ -237,7 +244,9 @@ module.exports = function listening({ dir, driveForUser }) {
 
   async function stats(key, user, year) {
     const { book, complete } = await load(key, user, year);
-    const all = [...book.events.values()].sort((a, b) => a.t - b.t);
+    const events = [...book.events.values()].sort((a, b) => a.t - b.t);
+    const all = events.filter(e => !e.act);
+    const acts = events.filter(e => e.act);
     const plays = all.filter(isPlay);
 
     const tally = (list, keyFn, labelFn) => {
@@ -326,6 +335,11 @@ module.exports = function listening({ dir, driveForUser }) {
         count: sess.length,
         avgMinutes: sess.length ? Math.round(sess.reduce((s, x) => s + x.minutes, 0) / sess.length * 10) / 10 : 0,
         longest: longestSession && { start: longestSession.start, minutes: Math.round(longestSession.minutes * 10) / 10, plays: longestSession.plays },
+      },
+      activity: {
+        counts: count(acts, e => e.act),
+        byMonth: Array.from({ length: 12 }, (_, m) => acts.filter(e => localParts(e).m === m).length),
+        discoveriesPreviewed: [...new Set(acts.filter(e => e.act === 'discovery-preview').map(e => e.ref))].length,
       },
       topGenres: genreRows.filter(r => r.plays).slice(0, 10),
       topDecades: decadeRows.filter(r => r.plays).slice(0, 10),

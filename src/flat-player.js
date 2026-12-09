@@ -282,6 +282,7 @@ function lgOpen(){LG.cur=null;if(!album||!album.tracks[currentTrack])return;
   genre:album.genre||undefined,year:album.year?String(album.year):undefined,mood:mix?album.mood:undefined,setting:mix?album.setting:undefined,
   off:navigator.onLine===false?1:0,
   src:mix?'spin':album._from?'card':undefined,from:album._from&&album._from.name?String(album._from.name):undefined}};}
+function lgAct(name,ref){lgPost({id:lgId(),t:Date.now(),tz:new Date().getTimezoneOffset(),act:name,ref:ref?String(ref).slice(0,200):undefined,sess:LG.sess});}
 function lgPost(ev,beacon){const list=ev?[...LG.q.filter(x=>x.id!==ev.id),ev]:LG.q.slice();if(!list.length)return;LG.q=list;lgSave();
  const body=JSON.stringify({plays:list.slice(0,50)});
  if(beacon&&navigator.sendBeacon){try{if(navigator.sendBeacon('/api/plays',new Blob([body],{type:'application/json'})))return;}catch(e){}}
@@ -391,8 +392,8 @@ function cardSay(t,hold){cardMsg=t;const b=document.querySelector('[data-a="card
  clearTimeout(cardT);if(!hold)cardT=setTimeout(()=>cardSay(''),2200);}
 async function writeCard(){const link=album&&album._cardLink;if(!link||cardMsg)return;
  if('NDEFReader' in window){cardSay('TAP CARD',true);
-  try{await new NDEFReader().write({records:[{recordType:'url',data:link}]},{signal:AbortSignal.timeout(20000)});cardSay('WRITTEN');return;}catch(e){}}
- try{await navigator.clipboard.writeText(link);cardSay('COPIED');}catch(e){window.prompt('',link);cardSay('');}}
+  try{await new NDEFReader().write({records:[{recordType:'url',data:link}]},{signal:AbortSignal.timeout(20000)});cardSay('WRITTEN');lgAct('card-write',album.id);return;}catch(e){}}
+ try{await navigator.clipboard.writeText(link);cardSay('COPIED');lgAct('card-write',album.id);}catch(e){window.prompt('',link);cardSay('');}}
 async function fetchCardLink(){if(!album||album._gacha||album._from||!album.id)return;
  try{const r=await fetch(`${location.origin}/api/card-link/${encodeURIComponent(album.id)}`);if(r.ok){album._cardLink=(await r.json()).link;render(true);}}catch(e){}}
 

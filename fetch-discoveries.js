@@ -16,7 +16,7 @@ require('dotenv').config();
 const fs   = require('fs');
 const path = require('path');
 
-const LASTFM_KEY = process.env.LASTFM_KEY;
+const LASTFM_KEY = process.env.LASTFM_KEY; // read once at boot; enabled() re-checks
 // Checked lazily inside fetchDiscoveries() instead of at require-time, so the
 // whole server doesn't crash on boot when this optional key isn't set — the
 // discovery feature just quietly does nothing instead.
@@ -26,9 +26,12 @@ const MUSIC_DIR        = path.join(__dirname, 'music');
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 async function fetchJSON(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
-  return res.json();
+  const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${url.replace(/api_key=[^&]+/, 'api_key=…')}`);
+  const j = await res.json();
+  // Last.fm answers 200 with {error, message} for a bad key or rate limit; Deezer with {error:{message}}.
+  if (j && j.error) throw new Error(`API error: ${j.message || (j.error && j.error.message) || j.error}`);
+  return j;
 }
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -124,20 +127,9 @@ function saveSeenArtists(seenArtists, state) {
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-async function fetchDiscoveries() {
-  if (!LASTFM_KEY) {
-    console.log('[discoveries] LASTFM_KEY not set — skipping discovery fetch.');
-    return;
-  }
-  console.log('[discoveries] Starting discovery fetch...');
-
-  const libraryArtists = getLibraryArtists();
-  if (libraryArtists.size === 0) {
-    console.log('[discoveries] No library artists found, skipping.');
-    return;
-  }
-
-  const seenArtists  = loadSeenArtists();
+// Pure generator: given the artists a library holds and the artists already surfaced, find up to 3
+// new ones with a playable preview. Used for the shared household library and for each Drive user.
+async function generate(libraryArtists, seenArtists) {
   const discoveries  = [];
   const usedSeeds    = new Set();
   // Exclude: library artists + previously surfaced artists
@@ -209,21 +201,33 @@ async function fetchDiscoveries() {
     }
   }
 
-  if (discoveries.length === 0) {
+  return { discoveries, seedArtists: Array.from(usedSeeds).slice(0, discoveries.length), seen: seenArtists };
+}
+
+const enabled = () => !!process.env.LASTFM_KEY;
+
+// Single-household mode: library is music/, state is discoveries.json.
+async function fetchDiscoveries() {
+  if (!enabled()) {
+    console.log('[discoveries] LASTFM_KEY not set — skipping discovery fetch.');
+    return;
+  }
+  console.log('[discoveries] Starting discovery fetch...');
+  const libraryArtists = getLibraryArtists();
+  if (libraryArtists.size === 0) {
+    console.log('[discoveries] No library artists found, skipping.');
+    return;
+  }
+  const r = await generate(libraryArtists, loadSeenArtists());
+  if (r.discoveries.length === 0) {
     console.log('[discoveries] No valid discoveries found.');
     return;
   }
-
-  const state = {
-    discoveries,
-    generatedAt: new Date().toISOString(),
-    seedArtists: Array.from(usedSeeds).slice(0, discoveries.length),
-  };
-
-  saveSeenArtists(seenArtists, state);
+  const state = { discoveries: r.discoveries, generatedAt: new Date().toISOString(), seedArtists: r.seedArtists };
+  saveSeenArtists(r.seen, state);
   fs.writeFileSync(DISCOVERIES_PATH, JSON.stringify(state, null, 2));
-  console.log(`[discoveries] Wrote ${discoveries.length} discoveries to discoveries.json`);
+  console.log(`[discoveries] Wrote ${r.discoveries.length} discoveries to discoveries.json`);
   return state;
 }
 
-module.exports = { fetchDiscoveries };
+module.exports = { fetchDiscoveries, generate, enabled, HISTORY_SIZE };

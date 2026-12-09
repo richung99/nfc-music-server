@@ -111,11 +111,19 @@ These are used by the frontend automatically, but useful to know:
 
 ---
 
+## Discovery feed
+
+The bell in the library header opens up to 3 new artists (a track each, with a 30-second Deezer preview) found through
+Last.fm from artists you already own. There are no ratings or downloads on purpose; finding the album is up to you.
+Needs `LASTFM_KEY`. In household mode the shared feed refreshes at 9AM and 9PM (New York). With accounts, each person's
+feed is built from their own Drive library the first time they open the app in each 9AM/9PM window (saved under
+`discoveries/`). Stored preview links expire, so the player asks `/api/discoveries/preview` for a fresh one when needed.
+
 ## Listening log (year-end wrapped)
 
 Every listen is recorded per account in `plays/<account>/<year>.jsonl`. A track counts as a play after 30 seconds
 or half its length, whichever is shorter; seeking and pausing don't add time. The rule is applied when stats are read,
-so it can change later without losing data. Each listen also records how it started (launch/auto/next/prev/pick/repeat) and ended (ran out or skipped, and where), pauses, seeks, restarts, shuffle/repeat, volume, device, NFC vs web, time with the screen off, session, track position, and the album's genre/year (or a Spin mix's mood and setting). The ID-card name is logged as `who` when a token was used. Skips under 5 seconds are kept so skip rates are real. Plays from friends' album cards go in the listener's own log.
+so it can change later without losing data. Each listen also records how it started (launch/auto/next/prev/pick/repeat) and ended (ran out or skipped, and where), pauses, seeks, restarts, shuffle/repeat, volume, device, NFC vs web, time with the screen off, session, track position, and the album's genre/year (or a Spin mix's mood and setting). The ID-card name is logged as `who` when a token was used. Skips under 5 seconds are kept so skip rates are real. Plays from friends' album cards go in the listener's own log. The same log also records actions: Spin pulls and saves, Spin mix plays, discovery opens and previews, and card writes.
 
 Render's free tier wipes local files on deploy, so for accounts with a linked Drive the log is also synced (about every
 2 minutes, and on shutdown) to `RETROCHUNG Data/plays-<year>.jsonl` in that user's own Drive. After a wipe the server

@@ -50,7 +50,33 @@ const gcount=i=>i===0?AL.length:AL.filter(a=>a.g===GEN[i]).length;
 /* ---------- chrome ---------- */
 const palsHTML=()=>`<div class="pals">${PAL.map((p,i)=>`<button data-pal="${i}" aria-label="${p.n}" style="--p:${p.ac}" class="${i===S.pal?'on':''}"></button>`).join('')}</div>`;
 let AIK={available:false,set:false};
-function libHTML(){return `<div class="hd"><b>RETROCHUNG</b><div class="r">${AIK.available?`<button class="aik ${AIK.set?'on':''}" data-a="ai" aria-label="AI naming"><i></i>AI</button>`:''}${palsHTML()}</div></div><div class="lcd" id="lcd"></div>
+/* ---------- activity log (feeds the year-end wrapped; see listening.js) ---------- */
+const ACT_SESS=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
+function act(name,ref){try{const ev={id:((window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,12)),t:Date.now(),tz:new Date().getTimezoneOffset(),act:name,ref:ref?String(ref).slice(0,200):undefined,sess:ACT_SESS};
+ fetch('/api/plays',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plays:[ev]}),keepalive:true}).catch(()=>{});}catch(e){}}
+/* ---------- discovery feed (3 new artists, 9AM / 9PM; 30s previews only, finding the album is on you) ---------- */
+let DISC={enabled:false,list:[],at:null,refreshing:false,needsDrive:false};const DA=new Audio();let DI=-1;
+const discSeen=()=>{try{return localStorage.getItem('rc_disc_seen')||'';}catch(e){return '';}};
+const discNew=()=>DISC.enabled&&DISC.list.length&&DISC.at&&DISC.at!==discSeen();
+async function loadDisc(){try{const r=await fetch('/api/discoveries');if(!r.ok)return;const d=await r.json();DISC={enabled:!!d.enabled,list:d.discoveries||[],at:d.generatedAt,refreshing:!!d.refreshing,needsDrive:!!d.needsDrive};}catch(e){return;}
+ const b=document.querySelector('.dsk');if(b){b.hidden=!DISC.enabled;b.classList.toggle('on',!!discNew());}
+ if(DISC.refreshing&&!DISC.list.length)setTimeout(()=>{loadDisc().then(()=>{if($('#spin').classList.contains('on')&&$('#spin .dsc'))discCard();});},9000);}
+function discStop(){DA.pause();DI=-1;}
+function discCard(){const L=DISC.list;
+ const body=L.length?L.map((d,i)=>`<div class="dc ${i===DI?'on':''}"><div class="cov dcv ${d.albumCover?'im':''}">${d.albumCover?`<img src="${esc(d.albumCover)}" alt="" loading="lazy">`:''}</div><div class="dci"><b>${esc(d.artist).toUpperCase()}</b><span>${esc(d.track)}</span><em>${esc(d.album||'')}${d.similarTo?` &middot; LIKE ${esc(d.similarTo).toUpperCase()}`:''}</em><div class="dpb"><i id="dpb${i}"></i></div></div><button class="key dcp" data-a="dplay" data-i="${i}"><i></i>${i===DI?'STOP':'PLAY'}</button></div>`).join('')
+  :`<div class="lcd"><i class="sw"></i><div class="tt">${DISC.needsDrive?'NO DRIVE':DISC.refreshing?'DIGGING':'NOTHING YET'}</div><div class="l3">${DISC.needsDrive?'LINK YOUR DRIVE':DISC.refreshing?'CHECK BACK IN A MINUTE':'NEXT DROP 9AM / 9PM'}</div></div>`;
+ $('#spin').innerHTML=`<div class="sp-card dsc"><div class="sp-top"><b>DISCOVER</b><span class="sil">${L.length} NEW</span><button class="x" data-a="spclose" aria-label="Close">X</button></div><div class="dcl">${body}</div></div>`;}
+function openDisc(){const sp=$('#spin');sp.style.setProperty('--hh',$('.hd').offsetHeight+'px');sp.className='on';discCard();
+ if(DISC.at){try{localStorage.setItem('rc_disc_seen',DISC.at);}catch(e){}}const b=document.querySelector('.dsk');if(b)b.classList.remove('on');act('discovery-open');loadDisc().then(()=>{if($('#spin .dsc'))discCard();});}
+async function discPlay(i){const d=DISC.list[i];if(!d)return;if(DI===i){discStop();discCard();return;}
+ DI=i;discCard();act('discovery-preview',d.artist+' - '+d.track);
+ const go=url=>{DA.src=url;DA.play().catch(()=>{});};
+ DA.onerror=async()=>{DA.onerror=null; // stored Deezer links expire: ask for a fresh one once
+  try{const r=await fetch('/api/discoveries/preview?artist='+encodeURIComponent(d.artist)+'&track='+encodeURIComponent(d.track));if(r.ok){const j=await r.json();if(j.previewUrl){go(j.previewUrl);return;}}}catch(e){}
+  discStop();discCard();};
+ DA.ontimeupdate=()=>{const el=document.getElementById('dpb'+i);if(el&&DA.duration)el.style.width=(DA.currentTime/DA.duration*100)+'%';};
+ DA.onended=()=>{discStop();discCard();};go(d.previewUrl);}
+function libHTML(){return `<div class="hd"><b>RETROCHUNG</b><div class="r"><button class="aik dsk ${discNew()?'on':''}" data-a="disc" aria-label="Discover" ${DISC.enabled?'':'hidden'}><i></i>NEW</button>${AIK.available?`<button class="aik ${AIK.set?'on':''}" data-a="ai" aria-label="AI naming"><i></i>AI</button>`:''}${palsHTML()}</div></div><div class="lcd" id="lcd"></div>
 <div class="lab" style="margin-top:12px;display:flex;justify-content:space-between"><span>LIBRARY</span><span class="sil">hold genre &middot; slide &middot; release</span></div>
 <div class="keys" id="gk" style="margin-top:5px"><button class="key" id="gkey" style="touch-action:none;font-size:10px"><i></i><span id="gtx">ALL &#9662;</span></button><button class="key" data-g="${MIXI}" style="font-size:10px"><i></i>MIXES</button><button class="key" data-g="${FAVI}" style="font-size:10px"><i></i>FAVS</button></div>
 <input class="input" id="q" placeholder="SEARCH_" value="${esc(S.q)}" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -91,7 +117,7 @@ document.addEventListener('pointerup',e=>{if(GP.t){clearTimeout(GP.t);GP.t=null;
 document.addEventListener('pointercancel',()=>{if(GP.t){clearTimeout(GP.t);GP.t=null;}if(GP.open)gpClose(-1);});
 /* ---------- play / favorites / saving ---------- */
 const go=u=>{if(window.__RC_NAV)window.__RC_NAV(u);else location.href=u;};
-function playMix(p){if(!p||!p.tracks||!p.tracks.length)return false;try{sessionStorage.setItem('gachaPlaylist',JSON.stringify(p));}catch(e){if(!window.__RC_NAV)return false;}go(location.origin+'/play/gacha?skip=1');return true;}
+function playMix(p){if(!p||!p.tracks||!p.tracks.length)return false;act('mix-play',p.name||p.id);try{sessionStorage.setItem('gachaPlaylist',JSON.stringify(p));}catch(e){if(!window.__RC_NAV)return false;}go(location.origin+'/play/gacha?skip=1');return true;}
 function playItem(a){if(!a||S.busy)return;tick(1700,.08,.04);if(a.mix){playMix(a.p);return;}setTimeout(()=>go(`${location.origin}/play/${encodeURIComponent(a.id)}?skip=1`),80);}
 async function fetchSaved(){try{const r=await fetch('/api/saved');if(r.ok)S.saved=await r.json();}catch(e){}}
 async function savePl(p){try{const r=await fetch('/api/saved',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});if(r.ok||r.status===409){await fetchSaved();return true;}}catch(e){}return false;}
@@ -139,7 +165,7 @@ async function openSpin(){const sp=$('#spin');sp.style.setProperty('--hh',$('.hd
  <div class="sp-b"><button class="key" data-a="spclose"><i></i>Close</button><button class="key ac dis" id="spb" data-a="spgo"><i></i>Spin</button><button class="key dis" id="spp" data-a="sppl"><i></i>&#9654; Play</button></div></div>`;
  spl('SPIN','LOADING','...','CHECKING BATCH');await loadAll();SPC.drums=REELS.map((r,i)=>new IDrum($('#id'+i),r.symbols));
  await fetchBatch();if(!$('#spl'))return;const st=statusLine();spl('SPIN',st[0],st[1].split(' ')[0]==='NEXT'?'COOLDOWN':st[0]==='READY'?'PRESS SPIN':st[0],st[1]);if(batch&&!batch.isGenerating&&pullsLeft()>0)$('#spb').classList.remove('dis');}
-async function doSpin(){if(SPC.busy||!batch||batch.isGenerating||!pullsLeft()||!SPC.drums.length)return;const choices=avail();if(!choices.length)return;
+async function doSpin(){if(SPC.busy||!batch||batch.isGenerating||!pullsLeft()||!SPC.drums.length)return;const choices=avail();if(!choices.length)return;act('spin');
  SPC.busy=true;$('#spb').classList.add('dis');$('#spp').classList.add('dis');spl('SPIN','ROLLING','...','&nbsp;');
  const chosen=choices[Math.floor(Math.random()*choices.length)],tg=[chosen.mood,chosen.speed,chosen.setting].map((x,i)=>Math.max(0,REELS[i].symbols.indexOf(x))),D=[900,1300,2300];
  await Promise.all(SPC.drums.map((d,i)=>d.to(tg[i],D[i],2+i).then(()=>tick(900+i*200,.08,.04))));
@@ -147,8 +173,8 @@ async function doSpin(){if(SPC.busy||!batch||batch.isGenerating||!pullsLeft()||!
  if(!pullsLeft()){try{const r=await fetch('/api/gacha/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({batchId:batch.batchId})});if(r.ok)batch=await r.json();}catch(e){}}
  SPC.pl=chosen;SPC.pulled=true;showReveal();SPC.busy=false;$('#spp').classList.remove('dis');if(pullsLeft()>0&&!batch.isGenerating)$('#spb').classList.remove('dis');}
 function showReveal(){const p=SPC.pl;if(!p)return;spl(esc(p.name?'MIX':'MIX')+' &middot; '+(p.trackCount||0)+' TRK',fmtDur(p.totalDuration||0),esc(p.name).toUpperCase(),[p.mood,p.speed,p.setting].map(x=>NAMES[x]||'').join(' &middot; '),isSaved(p.id));}
-async function spinStar(){const p=SPC.pl;if(!p)return;tick(1300,.04);if(isSaved(p.id))await unsavePl(p.id);else await savePl(p);showReveal();}
-function closeSpin(){if(SPC.busy)return;$('#spin').className='';if(SPC.pulled){SPC.pulled=false;setGenre(MIXI);}}
+async function spinStar(){const p=SPC.pl;if(!p)return;tick(1300,.04);if(isSaved(p.id))await unsavePl(p.id);else{await savePl(p);act('spin-save',p.name||p.id);}showReveal();}
+function closeSpin(){if(SPC.busy)return;discStop();$('#spin').className='';if(SPC.pulled){SPC.pulled=false;setGenre(MIXI);}}
 /* ---------- AI: the user's own key (Gemini / Groq / OpenRouter free, Claude paid) ---------- */
 const AIPV=[{k:'gemini',n:'GEMINI',f:'BEST PICK',u:'AISTUDIO.GOOGLE.COM/APIKEY',h:'https://aistudio.google.com/apikey',t:'RECOMMENDED · FREE · NO CARD',p:'AIza...'},
  {k:'groq',n:'GROQ',f:'FREE',u:'CONSOLE.GROQ.COM/KEYS',h:'https://console.groq.com/keys',t:'FREE KEY · NO CARD',p:'gsk_...'},
@@ -188,7 +214,7 @@ function bindLib(){
 document.addEventListener('click',e=>{
  const pb=e.target.closest('.pals button');if(pb){applyPal(+pb.dataset.pal,true);return;}
  const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
- if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='aiprov'){AIP=+a.dataset.i;aiCard();}else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();});
+ if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='disc')openDisc();else if(k==='dplay')discPlay(+a.dataset.i);else if(k==='aiprov'){AIP=+a.dataset.i;aiCard();}else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();});
 document.addEventListener('click',e=>{if(e.target.id==='spin')closeSpin();});
 const QUIPS=['PLEASE STAND BY','DRUM RPM: ENOUGH','NO SHUFFLING WAS HARMED','PRESS ANY KEY. NOT THAT ONE.','NOW WITH 40% MORE KNOB','SERIOUSLY GOOD MUSIC ONLY'];
 setInterval(()=>{if(document.hidden||S.busy||GP.open||Date.now()-idleT<8000||!$('#lcd'))return;const a=curAl(),l3=$('#lcd .l3');if(l3&&a&&!a.mix){l3.textContent=QUIPS[Math.floor(Math.random()*QUIPS.length)];setTimeout(()=>{if(l3.isConnected)l3.textContent=a.a.toUpperCase();},2600);}idleT=Date.now();},3000);
@@ -196,6 +222,7 @@ setInterval(()=>{if(document.hidden||S.busy||GP.open||Date.now()-idleT<8000||!$(
 async function init(){
  $('#app').innerHTML=libHTML();applyPal(S.pal);
  try{const r=await fetch('/api/ai-key');if(r.ok)AIK=await r.json();}catch(e){}
+ loadDisc();
  let albums=[];try{const r=await fetch('/api/albums');if(!r.ok)throw new Error('SERVER '+r.status);albums=await r.json();}catch(e){lcdSet('RC-01','ERROR','CANNOT LOAD',esc(e.message||'OFFLINE'));}
  AL=albums.filter(a=>!a.hidden).map(mapAlbum);
  const gs=[...new Set(AL.map(a=>a.g).filter(g=>g&&g.toLowerCase()!=='developer'))].sort();

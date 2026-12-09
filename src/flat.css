@@ -109,3 +109,16 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .prov .sk.live::after{content:'';position:absolute;right:5px;top:5px;width:5px;height:5px;border-radius:50%;background:var(--ac);box-shadow:0 0 6px var(--ac)}
 .tg{display:flex;gap:6px;margin-top:6px}.tg span{border:1px solid var(--lcd);color:var(--lcd);font:13px var(--lcdf);letter-spacing:.1em;padding:0 7px;border-radius:2px;opacity:.85}
 .sp-card .lcd .l3{margin-top:8px}
+
+/* discovery feed */
+.aik[hidden]{display:none}.dsk.on{color:var(--tx)}.dsk.on i{background:var(--ac);box-shadow:0 0 6px var(--ac);animation:led 1s steps(1) infinite}
+.dcl{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.dc{display:flex;gap:10px;align-items:center;padding:8px;background:var(--lcdbg);border:1px solid var(--ln);border-radius:6px}
+.dc.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--acg2)}
+.dcv{position:relative;width:54px;height:54px;flex:none;border-radius:3px;overflow:hidden;background:var(--pn)}
+.dci{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dci b{font-size:11px;letter-spacing:.14em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dci span{font-size:11px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dci em{font:normal 9px 'Space Mono';letter-spacing:.08em;color:var(--dm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dpb{height:3px;margin-top:4px;background:var(--ln);border-radius:2px;overflow:hidden}.dpb i{display:block;height:100%;width:0;background:var(--ac)}
+.dcp{flex:none;width:64px;min-height:44px;padding-top:16px}
