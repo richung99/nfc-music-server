@@ -31,6 +31,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .playing .hd b::before{animation:led var(--bpm,.5s) steps(1) infinite}
 @keyframes led{0%{opacity:1}35%{opacity:.15}}
 .hd .r{display:flex;align-items:center;gap:8px}
+.ctag{font:700 10px 'Space Mono',monospace;letter-spacing:.14em;color:var(--dm);background:none;border:1px solid var(--ln);border-radius:2px;padding:3px 7px;margin-right:4px;cursor:pointer}.ctag.on{color:var(--ac);border-color:var(--ac)}
 .pals{display:flex;gap:4px}.pals button{width:14px;height:14px;border:1px solid #ffffff33;border-radius:2px;background:var(--p);padding:0}.pals button.on{outline:2px solid var(--tx);outline-offset:1px}
 .hd .stt{font-size:10px;letter-spacing:.14em;color:var(--dm)}
 .lab{font-size:9px;letter-spacing:.2em;color:var(--dm);padding:0 16px}

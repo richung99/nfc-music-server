@@ -102,7 +102,7 @@ function playerHTML(){const a=album,t=ttl(),n=a.tracks.length,tot=totT(),f=tot?M
  const sub=a._gacha?[t.artist,t.albumTitle].filter(Boolean).join(' · '):(a.artist||'');
  const vib=a._gacha?`<span class="ic">${a.vibe.map(x=>iconImg(x,18)).join('')}</span>`:`<span>${esc(a.title).toUpperCase()}</span>`;
  const st=pendingResume?'TAP PLAY':isPlaying?'&#9654; PLAY':'&#10073;&#10073; PAUSE',tn=String(t.title||'');
- return `<div class="hd"><b data-a="back" style="cursor:pointer">&#9664; LIB</b><div class="r">${palsHTML()}</div></div>
+ return `<div class="hd"><b data-a="back" style="cursor:pointer">&#9664; LIB</b><div class="r">${album._cardLink?`<button class="ctag ${cardMsg?'on':''}" data-a="card">${cardMsg||'CARD'}</button>`:''}${palsHTML()}</div></div>
 <div class="pdisp">${covHTML()}<div class="lcd" id="lcd1"><i class="sw"></i><div class="l1"><span>TRK ${pad(currentTrack+1)}/${pad(n)}</span><span id="st">${st}</span></div><div class="tt ${tn.length>14?'sm':''}">${esc(tn).toUpperCase()}</div><div class="l3">${esc(sub).toUpperCase()}</div></div></div>
 <div class="lcd lc2" style="margin-top:10px"><div><div class="big"><span id="bt">${mm(curT())}</span><small id="btt">/${mm(tot)}</small></div><div class="l1">${vib}</div>${volHTML()}</div><div><canvas id="bot" width="16" height="12" data-a="lopen" aria-label="Edit your buddy"></canvas></div></div>
 <div class="seekrow"><button class="sk" data-a="m10" aria-label="Back 10 seconds">${skipIcon(-1)}</button><div class="dots" id="pb">${Array.from({length:40},(_,i)=>`<i class="${i<f?'f':i===f?'h':''}"></i>`).join('')}</div><button class="sk" data-a="p10" aria-label="Forward 10 seconds">${skipIcon(1)}</button></div>
@@ -318,6 +318,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='lopen'){tick(1300,.03);openLab();return;}if(a[0]==='l'&&LAB.open){tick(1300,.03);labAct(a,b);return;}
  if(a==='back'){location.href='/';return;}
+ if(a==='card'){writeCard();return;}
  if(!album)return;
  if(a==='pp'){attemptResume();togglePlay();}
  else if(a==='cov'){attemptResume();}
@@ -334,6 +335,17 @@ document.addEventListener('click',e=>{
   q.bm=q.m;q.bs=q.s;q.pend=true;P.open=-1;rerenderTL();lcdMsg('SAVED','NEXT BATCH');}
 });
 
+/* ---------- album card: write this album's link onto an NFC card (Android), or copy it ---------- */
+let cardMsg='',cardT=null;
+function cardSay(t,hold){cardMsg=t;const b=document.querySelector('[data-a="card"]');if(b){b.textContent=t||'CARD';b.classList.toggle('on',!!t);}
+ clearTimeout(cardT);if(!hold)cardT=setTimeout(()=>cardSay(''),2200);}
+async function writeCard(){const link=album&&album._cardLink;if(!link||cardMsg)return;
+ if('NDEFReader' in window){cardSay('TAP CARD',true);
+  try{await new NDEFReader().write({records:[{recordType:'url',data:link}]},{signal:AbortSignal.timeout(20000)});cardSay('WRITTEN');return;}catch(e){}}
+ try{await navigator.clipboard.writeText(link);cardSay('COPIED');}catch(e){window.prompt('',link);cardSay('');}}
+async function fetchCardLink(){if(!album||album._gacha||album._from||!album.id)return;
+ try{const r=await fetch(`${location.origin}/api/card-link/${encodeURIComponent(album.id)}`);if(r.ok){album._cardLink=(await r.json()).link;render(true);}}catch(e){}}
+
 /* ---------- init ---------- */
 // iOS only lets an <audio> element play once it has been played inside a touch. The NFC launcher calls this from its
 // hold gestures (with a silent clip) so the album can start by itself when the player takes over on the same page.
@@ -345,7 +357,7 @@ async function init(){
  await loadAll();
  if(!(await loadAlbum()))return;
  document.title=`${album.title} - RETROCHUNG`;
- loopMode=0;loadTrack(0,false);startMusicPlayback();
+ loopMode=0;loadTrack(0,false);startMusicPlayback();fetchCardLink();
 }
 // The NFC launcher page sets RC_DEFER_PLAYER and starts the player itself after the unlock animation.
 if(window.RC_DEFER_PLAYER){window.RC_startPlayer=init;window.RC_primeAudio=primeAudio;}else init();
