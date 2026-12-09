@@ -465,6 +465,53 @@ app.delete('/api/saved/:id', maybeRequireAuth, (req, res) => {
   res.json({ ok: true, count: list.length });
 });
 
+// ─── Buddy (per-account animated pixel pet shown on the player) ───────────────
+// Same storage pattern as saved playlists: one shared file in single-household
+// mode, one file per user under multi-tenant mode. The drawing is validated and
+// rebuilt field by field so only plain 16x12 on/off grids can ever be stored.
+const BUDDY_W = 16, BUDDY_H = 12, BUDDY_MAX_FRAMES = 4;
+function buddyFileFor(req) {
+  if (!MULTI_TENANT) return path.join(__dirname, 'buddy.json');
+  return path.join(__dirname, 'buddies', `${req.user.id}.json`);
+}
+function cleanBuddyFrames(frames) {
+  if (!Array.isArray(frames) || frames.length < 1 || frames.length > BUDDY_MAX_FRAMES) return null;
+  const out = [];
+  for (const f of frames) {
+    if (!Array.isArray(f) || f.length !== BUDDY_H) return null;
+    const rows = [];
+    for (const r of f) {
+      if (!Array.isArray(r) || r.length !== BUDDY_W) return null;
+      rows.push(r.map(v => (v ? 1 : 0)));
+    }
+    out.push(rows);
+  }
+  return out;
+}
+function cleanBuddy(b) {
+  if (!b || typeof b !== 'object') return null;
+  const play = cleanBuddyFrames(b.play), pause = cleanBuddyFrames(b.pause);
+  if (!play || !pause) return null;
+  const fps = Math.max(1, Math.min(8, parseInt(b.fps, 10) || 3));
+  const name = String(b.name || 'CUSTOM').replace(/[^\w \-]/g, '').slice(0, 20) || 'CUSTOM';
+  return { name, fps, play, pause };
+}
+app.get('/api/buddy', maybeRequireAuth, (req, res) => {
+  try {
+    const b = cleanBuddy(JSON.parse(fs.readFileSync(buddyFileFor(req), 'utf-8')));
+    if (b) return res.json(b);
+  } catch (e) { /* none saved yet */ }
+  res.json(null); // nothing saved yet — the client falls back to the default Robot
+});
+app.put('/api/buddy', maybeRequireAuth, (req, res) => {
+  const b = cleanBuddy(req.body);
+  if (!b) return res.status(400).json({ error: 'invalid buddy' });
+  const file = buddyFileFor(req);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(b));
+  res.json({ ok: true });
+});
+
 // ─── Shared affinity aggregation helper ───────────────────────────────────────
 function applyRating(track, mood, mood_rating, setting, setting_rating) {
   const MOODS    = ['sunny','cloudy','rainy','snowy','windy','stormy'];
@@ -585,12 +632,19 @@ app.patch('/api/track/:albumId/:file', maybeRequireAuth, (req, res) => {
 // matches this literal route first. player.js reads the playlist from
 // sessionStorage (written by gacha.html's PLAY button) instead of an album API.
 app.get('/play/gacha', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'flat-player.html'));
+});
+// The previous arcade-intro player stays available under /classic.
+app.get('/classic/play/gacha', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'retrochung.html'));
 });
 
 // NFC tag URL: http://yourserver/play/ALBUM_ID
 // Serves the combined arcade + player experience
 app.get('/play/:id', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'flat-player.html'));
+});
+app.get('/classic/play/:id', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'retrochung.html'));
 });
 

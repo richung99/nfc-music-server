@@ -9,6 +9,7 @@ const TARGETS = [
   { src: 'template.html',      out: path.join(__dirname, 'public', 'retrochung.html') },
   { src: 'library-shell.html', out: path.join(__dirname, 'public', 'library.html')    },
   { src: 'flat-library.html',  out: path.join(__dirname, 'public', 'flat.html')       },
+  { src: 'flat-player.html',   out: path.join(__dirname, 'public', 'flat-player.html') },
 ];
 
 function buildOne(srcFile, outputPath) {
