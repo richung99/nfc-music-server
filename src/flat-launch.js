@@ -299,7 +299,7 @@ const cardFrom=new V3(1.5,1.9,1.4),padW=new V3(.43,1.45,.58),chute=(()=>{const f
  mouthIn=new V3(0,.962+LIFT,-.33),trayPos=new V3(DISH.x,DISH.cy-(DISH.R-BR),DISH.z),rollEnd=new V3(),tmpq=new THREE.Quaternion(),ax=new V3();
 function powerOn(){useHeld();st.phase='boot';st.t0=performance.now();st.pw=1;hold=null;st.hold=0;humTo(.05,.25,55);setTimeout(()=>humTo(.012,1.5),400);beep(220,.18,.06,'sawtooth');$('#sub').textContent='BOOTING';hintFor();}
 function toReady(){st.phase='ready';st.t0=performance.now();hero.visible=false;reveal.visible=false;cardM.visible=false;$('#sub').textContent='INSERT TOKEN';hintFor();evalHold();}
-function token(name){if(st.phase!=='ready')return;useHeld();st.token=name&&name!=='hold'?String(name).slice(0,12):'';hold=null;st.hold=0;begin();}
+function token(name){if(st.phase!=='ready')return;useHeld();st.token=name&&name!=='hold'?String(name).slice(0,12):'';window.RC_TOKEN=st.token||undefined;hold=null;st.hold=0;begin();}
 function begin(){hintFor();st.phase='card';st.t0=performance.now();st.u=0;st.agit=0;st.tk=-1;st.rot=TI-st.L;cardM.visible=true;hero.visible=false;reveal.visible=false;hero.quaternion.identity();
  hero.userData.top.position.y=0;hero.userData.top.rotation.z=0;beep(880,.08);setTimeout(()=>beep(1320,.14),90);$('#sub').textContent='TOKEN READ';hintFor();}
 function step(now){const ph=st.phase,el=now-st.t0;

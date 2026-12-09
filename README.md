@@ -105,8 +105,22 @@ These are used by the frontend automatically, but useful to know:
 | `GET /api/card/:id[?from=]` | The album a card plays, plus `from: { name }` when it is someone else's |
 | `GET /card-audio/:owner/:album/:file` | Audio and cover for an album card (signed-in users only; music files and `cover.jpg` only) |
 | `GET /api/card-link/:id` | The link to write on an NFC card for one of your own albums |
+| `POST /api/plays` | The player reports each listen (`{plays:[{id,t,tz,albumId,track,artist,album,sec,dur,...}]}`); upserted by `id` |
+| `GET /api/plays/stats?year=` | Wrapped-ready totals, top tracks/albums/artists, by month/hour/weekday, top day, streak |
+| `GET /api/plays/export?year=` | The raw log for that year as JSON Lines |
 
 ---
+
+## Listening log (year-end wrapped)
+
+Every listen is recorded per account in `plays/<account>/<year>.jsonl`. A track counts as a play after 30 seconds
+or half its length, whichever is shorter; seeking and pausing don't add time. The rule is applied when stats are read,
+so it can change later without losing data. Each listen also records how it started (launch/auto/next/prev/pick/repeat) and ended (ran out or skipped, and where), pauses, seeks, restarts, shuffle/repeat, volume, device, NFC vs web, time with the screen off, session, track position, and the album's genre/year (or a Spin mix's mood and setting). The ID-card name is logged as `who` when a token was used. Skips under 5 seconds are kept so skip rates are real. Plays from friends' album cards go in the listener's own log.
+
+Render's free tier wipes local files on deploy, so for accounts with a linked Drive the log is also synced (about every
+2 minutes, and on shutdown) to `RETROCHUNG Data/plays-<year>.jsonl` in that user's own Drive. After a wipe the server
+restores from Drive and merges before it ever uploads, so it can't overwrite the real history. If a deploy also resets
+`users.json`, plays are still logged locally and merged back once the user signs in again.
 
 ## Audio Format Tips
 

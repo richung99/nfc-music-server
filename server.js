@@ -557,6 +557,36 @@ app.delete('/api/saved/:id', maybeRequireAuth, (req, res) => {
   res.json({ ok: true, count: list.length });
 });
 
+// ─── Listening log (year-end wrapped) ─────────────────────────────────────────
+// The player reports each listen; see listening.js. Stored per account under
+// plays/ and, for accounts with a linked Drive, synced to their own Drive so a
+// redeploy can't lose a year of history.
+const listening = require('./listening')({
+  dir: path.join(__dirname, 'plays'),
+  driveForUser: MULTI_TENANT ? googleAuth.driveForUser : null,
+});
+const playKey = req => (MULTI_TENANT ? req.user.id : 'household');
+const playYear = req => {
+  const y = parseInt(req.query.year, 10);
+  return y >= 2020 && y <= 2100 ? y : new Date().getFullYear();
+};
+app.post('/api/plays', maybeRequireAuth, (req, res) => {
+  const n = listening.record(playKey(req), req.user || null, req.body && req.body.plays);
+  res.json({ ok: true, accepted: n });
+});
+app.get('/api/plays/stats', maybeRequireAuth, async (req, res) => {
+  try { res.json(await listening.stats(playKey(req), req.user || null, playYear(req))); }
+  catch (err) { console.error('plays stats error:', err.message); res.status(500).json({ error: 'Could not load listening stats' }); }
+});
+app.get('/api/plays/export', maybeRequireAuth, async (req, res) => {
+  try {
+    const y = playYear(req);
+    res.set({ 'Content-Type': 'application/x-ndjson', 'Content-Disposition': `attachment; filename="retrochung-plays-${y}.jsonl"` });
+    res.send(await listening.exportYear(playKey(req), req.user || null, y));
+  } catch (err) { console.error('plays export error:', err.message); res.status(500).json({ error: 'Could not export listening log' }); }
+});
+process.on('SIGTERM', () => { listening.flushAll().finally(() => process.exit(0)); });
+
 // ─── Buddy (per-account animated pixel pet shown on the player) ───────────────
 // Same storage pattern as saved playlists: one shared file in single-household
 // mode, one file per user under multi-tenant mode. The drawing is validated and
