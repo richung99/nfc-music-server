@@ -109,8 +109,7 @@ async function shuffle(){if(S.busy||!AL.length)return;S.busy=true;
  lcdSet('SHUFFLE','STEP 2/2',esc(GEN[pick]),'SPINNING DRUM...');tick(1500,.12,.04);await wait(450);
  const n=L.length,fin=Math.floor(Math.random()*n),r0=Math.round(rot);
  await animTo(r0+n*2+md(fin-md(r0,n),n),2600,t=>1-Math.pow(1-t,3.2));
- const a=L[fin];tick(1700,.14,.045);lcdSet(esc(GEN[pick]),'NOW LOADING',esc(a.t).toUpperCase(),esc(a.a).toUpperCase());
- await wait(1100);S.busy=false;playItem(a);}
+ const a=L[fin];tick(1700,.14,.045);S.busy=false;lcd(a);} /* lands on the album; the user presses Play */
 /* ---------- gacha batch state (shared with the classic Spin screen via the same localStorage keys) ---------- */
 const COOLDOWN_MS=30*60*1000;let batch=null,pulledIds=[];
 const devState=()=>lsGet('gacha_device_state',{});
