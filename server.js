@@ -151,7 +151,7 @@ app.get('/api/me', (req, res) => {
 // ─── Drive library (multi-tenant mode) ────────────────────────────────────────
 // Lets a user point RETROCHUNG at a folder in their own Google Drive instead
 // of uploading files to this server — so their music never touches our disk
-// or storage bill. Read-only access only (drive.readonly scope).
+// or storage bill. Needs the drive scope (read the library, add uploaded albums).
 app.get('/api/drive/folders', auth.requireAuth, async (req, res) => {
   try {
     const drive = googleAuth.driveForUser(req.user);
@@ -243,7 +243,7 @@ app.get('/drive-audio/:fileId', auth.requireAuth, async (req, res) => {
 // Serve the frontend (index.html + assets) from /public
 // Drive-backed library for signed-in users (see drive-library.js)
 const driveLib = MULTI_TENANT ? require('./drive-library')(googleAuth.driveForUser) : null;
-if (driveLib) app.use(driveLib);
+if (driveLib) { app.locals.driveLib = driveLib; app.use(driveLib); }
 
 app.use(express.static(path.join(__dirname, 'public')));
 

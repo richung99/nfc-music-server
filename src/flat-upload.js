@@ -45,13 +45,13 @@ function render(){const [h1,tt]=head2(),n=need();
  <div class="lcd big"><i class="sw"></i><div class="l1"><span>NEW ALBUM &middot; ${phase==='done'?'4':step+1}/4</span><span>${NAMES[phase==='done'?3:step]}</span></div><div class="tt">${tt}</div><div class="scr">${body()}</div><div class="l3">${errMsg||n||'&nbsp;'}</div></div>
  <div class="deck"><div class="steps">${NAMES.map((s,i)=>`<button class="sk ${i===step&&phase!=='done'?'on':''} ${(i<step||phase==='done')?'done':''}" data-a="go" data-s="${i}"><i></i><b>${i+1}</b>${s}</button>`).join('')}</div>
  ${phase==='done'?`<div class="act"><button class="key" data-a="again"><i></i>Add another</button><button class="key ac" data-a="back"><i></i>Open library</button></div>`:
- `<div class="nav3"><button class="key" data-a="prev" ${step===0||phase==='up'?'disabled':''}><i></i>Back</button>${step===0?`<button class="key" data-a="pick"><i></i>${files.length?'Add more':'Add files'}</button>`:step===1?`<button class="key" data-a="cover"><i></i>${cover?'Change':'Pick image'}</button>`:''}${step===3?`<button class="key ac" data-a="send" ${can(3)&&phase==='idle'?'':'disabled'}><i></i>${phase==='up'?'Sending...':'Upload'}</button>`:`<button class="key ${(step===0&&files.length)||step===2||(step===1&&cover)?'ac':''}" data-a="next" ${can(step)&&!n?'':'disabled'}><i></i>${step===1&&!cover?'Skip':'Next'}</button>`}</div>`}</div><div style="height:30px"></div>`;
+ `<div class="nav3"><button class="key" data-a="prev" ${step===0||phase==='up'?'disabled':''}><i></i>Back</button>${step===0?`<button class="key" data-a="pick"><i></i>${files.length?'Add more':'Add files'}</button>`:step===1?`<button class="key" data-a="cover"><i></i>${cover?'Change':'Pick image'}</button>`:''}${step===3?`<button class="key ac" data-a="${reauth?'reauth':'send'}" ${can(3)&&phase==='idle'?'':'disabled'}><i></i>${phase==='up'?'Sending...':reauth?'Reconnect':'Upload'}</button>`:`<button class="key ${(step===0&&files.length)||step===2||(step===1&&cover)?'ac':''}" data-a="next" ${can(step)&&!n?'':'disabled'}><i></i>${step===1&&!cover?'Skip':'Next'}</button>`}</div>`}</div><div style="height:30px"></div>`;
  drawBars();
  if(focusF){const el=document.querySelector(`[data-f=${focusF}]`);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}}
 function drawBars(){const c=$('#bars');if(!c)return;const x=c.getContext('2d'),st=getComputedStyle($('#phone')),lit=st.getPropertyValue('--lcd'),dm=st.getPropertyValue('--dm');x.clearRect(0,0,60,6);
  const run=phase==='up';for(let i=0;i<30;i++){const lt=run&&i/30<=prog;const hh=lt?Math.max(1,Math.round((.3+.7*Math.abs(Math.sin(performance.now()/160+i*.9)))*6)):1;x.fillStyle=lt?lit:dm;x.globalAlpha=lt?1:.45;x.fillRect(i*2,6-hh,1,hh);}x.globalAlpha=1;}
 function slug(t){return t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||('album-'+Date.now());}
-let errMsg='';
+let errMsg='',reauth=false;
 function send(){phase='up';prog=0;errMsg='';render();
  const fd=new FormData();fd.append('title',F.t.trim());fd.append('artist',F.a.trim());fd.append('year',F.y.trim());fd.append('genre',F.g.trim());fd.append('albumId',slug(F.t));
  files.forEach(f=>fd.append('audio',f,f.name));if(cover)fd.append('cover',cover,cover.name);
@@ -60,6 +60,7 @@ function send(){phase='up';prog=0;errMsg='';render();
  const fail=m=>{phase='idle';errMsg=m;step=m==='ALREADY ON THE SHELF'?2:3;render();};
  x.onload=()=>{let r={};try{r=JSON.parse(x.responseText);}catch(e){}
   if(x.status===409)return fail('ALREADY ON THE SHELF');
+  if(x.status===403&&r.error==='needs_drive_write'){reauth=true;return fail('RECONNECT DRIVE TO UPLOAD');}
   if(x.status===401||x.status===403||(x.responseURL&&/login|auth/.test(x.responseURL)))return fail('SIGN IN AGAIN');
   if(x.status>=200&&x.status<300&&r.success){prog=1;count=r.trackCount||files.length;phase='done';render();}else fail((r.error||'UPLOAD FAILED').toUpperCase().slice(0,40));};
  x.onerror=()=>fail('NO CONNECTION');x.send(fd);}
@@ -73,6 +74,7 @@ document.addEventListener('click',e=>{
  else if(a==='next'){step=Math.min(3,step+1);render();}else if(a==='prev'){step=Math.max(0,step-1);render();}
  else if(a==='go'){const s=+b.dataset.s;let ok=true;for(let i=0;i<s;i++)if(i===0&&!files.length||i===2&&!F.t.trim()&&s>2)ok=false;if(phase==='idle'&&ok){step=s;render();}}
  else if(a==='send')send();
+ else if(a==='reauth'){location.href='/auth/google';}
  else if(a==='rm'){files.splice(+b.dataset.i,1);render();}
  else if(a==='genre'){F.g=F.g.trim().toUpperCase()===b.dataset.g?'':b.dataset.g;focusF=null;render();}
  else if(a==='again'){errMsg='';F.t=F.a=F.y=F.g='';files=[];cover=null;coverUrl='';step=0;phase='idle';render();}});

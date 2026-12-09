@@ -8,9 +8,9 @@
 //              with an explicit test-user allowlist in Google Cloud Console —
 //              only those accounts can complete sign-in at all. Nothing to
 //              enforce on our end.
-//   - Drive:   we request the drive.readonly scope up front, so a successful
-//              login also grants Drive read access — no separate "connect
-//              your Drive" step.
+//   - Drive:   we request the drive scope up front, so a successful login
+//              also grants Drive access (read the library, write uploads) —
+//              no separate "connect your Drive" step.
 //
 // Requires GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET in the environment. The
 // redirect URI must exactly match what's registered in Google Cloud Console
@@ -23,7 +23,7 @@ const SCOPES = [
   'openid',
   'https://www.googleapis.com/auth/userinfo.email',
   'https://www.googleapis.com/auth/userinfo.profile',
-  'https://www.googleapis.com/auth/drive.readonly',
+  'https://www.googleapis.com/auth/drive',   // read + write: the library folder is user-made, and uploads add album folders to it
 ];
 
 function redirectUri() {

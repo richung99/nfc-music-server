@@ -98,6 +98,7 @@ module.exports = function driveLibrary(driveForUser) {
     return albums.filter(Boolean);
   }
   router.listAlbums = listAlbums;
+  router.invalidate = userId => cache.delete(userId); // called after an upload so the new album shows up
 
   router.get('/api/albums', wrap(async (req, res) => {
     res.json(await listAlbums(req.user));

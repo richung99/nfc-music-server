@@ -5,6 +5,10 @@ const sharp = require('sharp');
 const fs = require('fs');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
+const crypto = require('crypto');
+const googleAuth = require('./google-auth');
+const authStore = require('./auth');
+const driveUp = require('./drive-upload');
 
 const DISCOVERIES_PATH = path.join(__dirname, 'discoveries.json');
 
@@ -704,6 +708,7 @@ router.post('/process', (req, res) => {
       return res.status(400).json({ error: err.message });
     }
 
+    let stageDir = null;
     try {
       const { title, artist, year, genre, albumId } = req.body;
 
@@ -719,9 +724,22 @@ router.post('/process', (req, res) => {
       }
 
       // Create album directory — reject if already exists
+      // Signed-in users with Drive linked: build the album in a throwaway
+      // staging folder, then write it into their Drive library at the end.
+      // Everyone else (single-household mode) saves into music/ as before.
+      const driveMode = MULTI_TENANT && !!(req.user && req.user.drive && req.user.drive.refreshToken);
       const musicDir = musicDirFor(req);
-      const albumDir = path.join(musicDir, albumId);
-      if (fs.existsSync(albumDir)) {
+      let drive = null, rootId = null;
+      if (driveMode) {
+        drive = googleAuth.driveForUser(req.user);
+        rootId = await driveUp.libraryRoot(drive, req.user, authStore.saveDriveFolder);
+      }
+      const albumDir = driveMode
+        ? path.join(__dirname, 'tmp', 'stage-' + crypto.randomBytes(6).toString('hex'), albumId)
+        : path.join(musicDir, albumId);
+      stageDir = driveMode ? albumDir : null;
+      const exists = driveMode ? await driveUp.albumExists(drive, rootId, albumId) : fs.existsSync(albumDir);
+      if (exists) {
         // Clean up temp files
         Object.values(req.files || {}).flat().forEach(f => { try { fs.unlinkSync(f.path); } catch(_){} });
         return res.status(409).json({
@@ -802,7 +820,12 @@ router.post('/process', (req, res) => {
       );
 
       // ── Auto-enrichment ───────────────────────────────────────────────────
-      await analyzeAlbum(albumId, musicDir);
+      if (driveMode) {
+        await driveUp.uploadAlbum(drive, rootId, albumId, albumDir);
+        if (req.app.locals.driveLib) req.app.locals.driveLib.invalidate(req.user.id);
+      } else {
+        await analyzeAlbum(albumId, musicDir);
+      }
 
       // Notify other devices of new upload
       notifyUpload(albumId, title, artist || 'Unknown Artist');
@@ -821,7 +844,14 @@ router.post('/process', (req, res) => {
           try { fs.unlinkSync(f.path); } catch (_) {}
         });
       });
+      if (driveUp.isScopeError(err)) {
+        // Signed in before uploads existed: the stored token is read-only.
+        return res.status(403).json({ error: 'needs_drive_write' });
+      }
+      console.error('[uploader]', err.message);
       res.status(500).json({ error: err.message });
+    } finally {
+      if (stageDir) { try { fs.rmSync(path.dirname(stageDir), { recursive: true, force: true }); } catch (_) {} }
     }
   });
 });
