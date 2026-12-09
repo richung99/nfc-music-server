@@ -110,24 +110,33 @@ module.exports = function driveLibrary(driveForUser) {
     res.json(album);
   }));
 
-  router.get('/audio/:albumId/:filename', wrap(async (req, res) => {
-    const entry = (await indexFor(req.user)).get(req.params.albumId);
-    const fileId = entry?.files.get(req.params.filename);
-    if (!fileId) return res.status(404).send('File not found');
+  // Streams one file of one album from `user`'s Drive (Range-aware, for seeking). Returns false when that
+  // album or file isn't in their library. Also used for album cards, where `user` is the card's owner.
+  async function streamFile(user, albumId, filename, req, res) {
+    const entry = (await indexFor(user)).get(albumId);
+    const fileId = entry?.files.get(filename);
+    if (!fileId) return false;
     const range = req.headers.range;
-    const upstream = await driveForUser(req.user).files.get(
+    const upstream = await driveForUser(user).files.get(
       { fileId, alt: 'media' },
       { responseType: 'stream', headers: range ? { Range: range } : {} });
     const header = name => upstream.headers.get?.(name) ?? upstream.headers[name];
     res.status(upstream.status);
     res.set('Accept-Ranges', 'bytes');
-    res.set('Content-Type', TYPES[req.params.filename.split('.').pop().toLowerCase()] || 'application/octet-stream');
+    res.set('Content-Type', TYPES[filename.split('.').pop().toLowerCase()] || 'application/octet-stream');
     for (const name of ['content-length', 'content-range']) {
       if (header(name)) res.set(name, header(name));
     }
     upstream.data.on('error', () => res.destroy());
     res.on('close', () => upstream.data.destroy());
     upstream.data.pipe(res);
+    return true;
+  }
+  router.loadAlbum = loadAlbum;
+  router.streamFile = streamFile;
+
+  router.get('/audio/:albumId/:filename', wrap(async (req, res) => {
+    if (!(await streamFile(req.user, req.params.albumId, req.params.filename, req, res))) res.status(404).send('File not found');
   }));
 
   return router;

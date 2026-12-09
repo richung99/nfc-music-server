@@ -101,6 +101,10 @@ These are used by the frontend automatically, but useful to know:
 | `GET /audio/:id/:file` | Stream an audio file or image |
 | `GET /play/:id` | NFC landing page: the gacha-machine launcher. Hold to power on, insert the token (token NFC card with the text record `rc:user:<name>`, two-finger hold on iPhone, click or space on desktop), then the capsule unlocks the album and the player takes over on the same page |
 | `GET /play/:id?skip=1` | Straight to the player, bypassing the launcher (used by the library and mixes) |
+| `GET /play/:id?from=<Google ID>` | Album card: plays the tapper's own copy if they have one, otherwise the card owner's, streamed through the server with the owner's Drive connection (the tapper gets no Drive access and the album is not added to their library). Cards without `from=` fall back to `CARD_OWNER_EMAIL` |
+| `GET /api/card/:id[?from=]` | The album a card plays, plus `from: { name }` when it is someone else's |
+| `GET /card-audio/:owner/:album/:file` | Audio and cover for an album card (signed-in users only; music files and `cover.jpg` only) |
+| `GET /api/card-link/:id` | The link to write on an NFC card for one of your own albums |
 
 ---
 

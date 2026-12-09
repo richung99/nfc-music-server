@@ -96,10 +96,12 @@ const PUBLIC_PAGES = new Set(['/login.html', '/favicon.ico', '/robots.txt']);
 const ASSET_EXT = /\.(css|js|png|jpg|jpeg|gif|svg|ico|wav|mp3|glb|woff2?|map)$/i;
 app.use((req, res, next) => {
   if (!MULTI_TENANT) return next();
-  if (req.path.startsWith('/api/') || req.path.startsWith('/audio/') || req.path.startsWith('/drive-audio/') || req.path.startsWith('/upload') || req.path.startsWith('/radio/') || req.path.startsWith('/auth/')) return next();
+  if (req.path.startsWith('/api/') || req.path.startsWith('/audio/') || req.path.startsWith('/drive-audio/') || req.path.startsWith('/card-audio/') || req.path.startsWith('/upload') || req.path.startsWith('/radio/') || req.path.startsWith('/auth/')) return next();
   if (PUBLIC_PAGES.has(req.path)) return next();
   if (req.user) return next();
   if (req.method === 'GET' && !ASSET_EXT.test(req.path)) {
+    // e.g. a friend tapping an album card before signing in: come back to it afterwards
+    if (req.path.startsWith('/play/')) req.session.returnTo = req.originalUrl;
     return res.redirect('/login.html');
   }
   next();
@@ -124,7 +126,10 @@ app.get('/auth/google/callback', async (req, res) => {
   try {
     const user = await googleAuth.handleCallback(code);
     req.session.userId = user.id;
-    res.redirect('/');
+    // only ever a path on this site (never //host or a full URL)
+    const back = typeof req.session.returnTo === 'string' && /^\/(?!\/)/.test(req.session.returnTo) ? req.session.returnTo : '/';
+    delete req.session.returnTo;
+    res.redirect(back);
   } catch (e) {
     console.error('[auth] Google callback failed:', e.message);
     res.redirect(`/login.html?error=${encodeURIComponent('Sign-in failed. If you are not on the test-user allowlist, Google will not let you sign in.')}`);
@@ -312,6 +317,65 @@ app.get('/api/album/:id', maybeRequireAuth, (req, res) => {
   }
 
   res.json(album);
+});
+
+// ─── Album cards ──────────────────────────────────────────────────────────────
+// An album card holds /play/<album>?from=<owner's Google ID>. If the album is in
+// the tapper's own library it plays from there. Otherwise it plays from the
+// card owner's library: the server streams it with the OWNER's Drive connection,
+// so the tapper is never given any access to the owner's Drive, and the album is
+// not added to the tapper's library (it plays only from the card).
+// Older cards have no from=; they fall back to CARD_OWNER_EMAIL (the site owner).
+// Like the rest of the site, this needs an invited, signed-in account.
+function cardOwner(from) {
+  if (!MULTI_TENANT || !driveLib) return null;
+  const u = from ? auth.findUserByGoogleId(String(from))
+    : (process.env.CARD_OWNER_EMAIL ? auth.findUserByEmail(process.env.CARD_OWNER_EMAIL) : null);
+  return u && u.googleId && u.drive && u.drive.refreshToken ? u : null;
+}
+const ownerName = u => (String(u.name || '').trim().split(/\s+/)[0] || String(u.email || '').split('@')[0] || 'A FRIEND');
+
+// GET /api/card/:id[?from=] -> { album, from? }   ("from" is set only when the album comes from someone else)
+app.get('/api/card/:id', maybeRequireAuth, async (req, res) => {
+  const id = req.params.id;
+  try {
+    let own = null;
+    if (driveLib && req.user && req.user.drive && req.user.drive.refreshToken) own = await driveLib.loadAlbum(req.user, id);
+    else own = loadAlbum(musicDirFor(req), id);
+    if (own) return res.json({ album: own });
+    const owner = cardOwner(req.query.from);
+    if (!owner || (req.user && owner.id === req.user.id)) return res.status(404).json({ error: `Album "${id}" not found.` });
+    const album = await driveLib.loadAlbum(owner, id);
+    if (!album) return res.status(404).json({ error: `Album "${id}" not found.` });
+    const base = `/card-audio/${encodeURIComponent(owner.googleId)}/${encodeURIComponent(id)}`;
+    res.json({
+      album: { ...album, cover: `${base}/cover.jpg`, tracks: album.tracks.map(t => ({ ...t, url: `${base}/${t.file}` })) },
+      from: { name: ownerName(owner) },
+    });
+  } catch (e) {
+    console.error('[card]', e.message);
+    res.status(502).json({ error: 'Could not load this album.' });
+  }
+});
+
+// GET /card-audio/:owner/:albumId/:filename — that one album's files from the owner's Drive
+app.get('/card-audio/:owner/:albumId/:filename', maybeRequireAuth, async (req, res) => {
+  const owner = MULTI_TENANT && driveLib ? auth.findUserByGoogleId(req.params.owner) : null;
+  if (!owner || !owner.drive || !owner.drive.refreshToken) return res.status(404).send('File not found');
+  // only the music and the cover, nothing else in the album folder
+  if (!/^(cover\.jpg|[^/]+\.(mp3|m4a|flac))$/i.test(req.params.filename)) return res.status(404).send('File not found');
+  try {
+    if (!(await driveLib.streamFile(owner, req.params.albumId, req.params.filename, req, res))) res.status(404).send('File not found');
+  } catch (e) {
+    console.error('[card-audio]', e.message);
+    if (!res.headersSent) res.status(502).send('Google Drive error');
+  }
+});
+
+// GET /api/card-link/:id — the link to write on a card for one of your own albums
+app.get('/api/card-link/:id', maybeRequireAuth, (req, res) => {
+  const from = MULTI_TENANT && req.user && req.user.googleId ? `?from=${encodeURIComponent(req.user.googleId)}` : '';
+  res.json({ link: `${process.env.BASE_URL || `${req.protocol}://${req.get('host')}`}/play/${encodeURIComponent(req.params.id)}${from}` });
 });
 
 // GET /audio/:albumId/:filename

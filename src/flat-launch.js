@@ -25,7 +25,7 @@ const FONT="'LCD Serif','Songti SC','STSong','Noto Serif CJK SC','Source Han Ser
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h;};
 const st={pal:Math.min(PAL.length-1,Math.max(0,lsGet('rc_pal',0)|0)),phase:'idle',t0:0,rot:0,agit:0,u:0,tk:-1,L:12,pw:0,hold:0,token:''};
 const HASNFC='NDEFReader' in window,TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
-let AL=[],TI=0,N=1;
+let AL=[],TI=0,N=1,FROM='';// FROM: owner's first name when the album came from someone else's card
 const elMsg=$('#msg');
 const say=t=>{elMsg.style.display='flex';elMsg.textContent=t;};
 
@@ -35,7 +35,11 @@ const say=t=>{elMsg.style.display='flex';elMsg.textContent=t;};
  try{const r=await fetch('/api/albums');if(!r.ok)throw new Error('albums '+r.status);const raw=await r.json();
   AL=raw.map(a=>({id:a.id,title:a.title||a.id,artist:a.artist||'—',genre:(a.genre||'OTHER').toString().toUpperCase(),cover:a.cover||null,hue:hue(a.title||a.id),img:null,ready:false}));
  }catch(e){DIRECT();return;}
- TI=AL.findIndex(a=>a.id===ID);if(TI<0||!AL.length){DIRECT();return;}
+ TI=AL.findIndex(a=>a.id===ID);
+ // not in your library: it may be someone's album card; it joins the drum for this run only
+ if(TI<0){try{const from=new URLSearchParams(location.search).get('from');const r=await fetch(`/api/card/${encodeURIComponent(ID)}${from?`?from=${encodeURIComponent(from)}`:''}`);if(!r.ok)throw 0;const c=await r.json(),a=c.album;
+   if(!c.from){TI=AL.findIndex(x=>x.id===a.id);}else{FROM=String(c.from.name||'').toUpperCase().slice(0,14);AL.push({id:a.id,title:a.title||a.id,artist:a.artist||'—',genre:(a.genre||'OTHER').toString().toUpperCase(),cover:a.cover||null,hue:hue(a.title||a.id),img:null,ready:false});TI=AL.length-1;}}catch(e){}}
+ if(TI<0||!AL.length){DIRECT();return;}
  N=AL.length;st.L=Math.max(12,Math.min(30,N*2));
  let renderer;try{renderer=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true});}catch(e){DIRECT();return;}
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -111,7 +115,7 @@ function drawLCD(now){const p=P(),a=AL[TI],w=640,h=185;lx.setTransform(1.6,0,0,1
   if(ph==='power'){hdr('RC-01','POWER');big('POWER '+String(Math.round(st.pw*100)).padStart(3,' ')+'%',62);bar(st.pw);}
   else if(ph==='boot'){hdr('RC-01','BOOT');big('SYSTEM CHECK',56);bar(Math.min(1,el/T.boot));}
   else if(ph==='ready'){hdr('RC-01','READY');big('INSERT TOKEN',60);if(st.hold>0)bar(st.hold);else if(Math.floor(now/600)%2===0){lx.globalAlpha=.75*lv;lx.font=`700 26px ${FONT}`;lx.fillText(tokenHow(),24,158);}}
-  else if(ph==='done'){hdr('UNLOCKED',a.genre.slice(0,12));const t=a.title.toUpperCase().slice(0,22);big(t,fit(t));lx.globalAlpha=.72*lv;lx.font=`700 30px ${FONT}`;lx.fillText(a.artist.toUpperCase().slice(0,26),24,156);}
+  else if(ph==='done'){hdr(FROM?('FROM '+FROM):'UNLOCKED',a.genre.slice(0,12));const t=a.title.toUpperCase().slice(0,22);big(t,fit(t));lx.globalAlpha=.72*lv;lx.font=`700 30px ${FONT}`;lx.fillText(a.artist.toUpperCase().slice(0,26),24,156);}
   else{const cur=md(Math.round(st.rot),N);const txt={card:'TOKEN READ',spin:'SEEKING '+String(cur+1).padStart(2,'0')+'/'+String(N).padStart(2,'0'),drop:'DISPENSING',roll:'IN TRANSIT',open:'OPENING'}[ph]||'';
    hdr(ph==='card'&&st.token?('HI '+st.token.toUpperCase()).slice(0,18):'RC-01','BUSY');big(txt,txt.length>10?54:68);bar(ph==='roll'?st.u:Math.min(1,el/2500));}}
  lx.globalAlpha=1;lx.fillStyle='rgba(0,0,0,.22)';for(let y=0;y<h;y+=3)lx.fillRect(0,y,w,1);ltex.needsUpdate=true;}
@@ -319,7 +323,7 @@ function step(now){const ph=st.phase,el=now-st.t0;
   if(f>=1){st.clunk=0;st.phase='open';st.t0=now;hero.quaternion.identity();hero.position.copy(trayPos);rollEnd.copy(trayPos);beep(660,.08);}}
  else if(ph==='open'){const f=Math.min(1,el/T.open);hero.position.lerpVectors(rollEnd,trayPos,ease(Math.min(1,f*3)));const a=ease(Math.min(1,f*1.6)),b=Math.max(0,(f-.3)/.7),e2=ease(b);
   hero.userData.top.position.y=a*.22;hero.userData.top.rotation.z=a*1.1;reveal.visible=b>0;if(b>0){reveal.scale.setScalar(Math.max(.02,e2));reveal.position.set(DISH.x,trayPos.y+e2*.84,DISH.z);reveal.rotation.y=(1-e2)*3.2;}
-  if(f>=1){st.phase='done';st.t0=now;$('#sub').textContent='UNLOCKED';beep(990,.1);setTimeout(()=>beep(1480,.18),110);}}
+  if(f>=1){st.phase='done';st.t0=now;$('#sub').textContent=FROM?'FROM '+FROM:'UNLOCKED';beep(990,.1);setTimeout(()=>beep(1480,.18),110);}}
  else if(ph==='done'){reveal.position.y=1.06+Math.sin(now/600)*.03;reveal.rotation.y=Math.sin(now/1100)*.18;if(el>=T.done){st.phase='handoff';HANDOFF();}}}
 // the launcher switches off like a CRT and uncovers the player, which starts the album on this same page
 let running=true;

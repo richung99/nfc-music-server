@@ -204,11 +204,13 @@ async function loadAlbum(){
    dbg(`gacha playlist loaded: "${album.title}" (${album.tracks.length} tracks)`);return true;}
   catch(e){dbg('gacha playlist parse error: '+e.message);}}
  const id=getAlbumId();if(!id||id==='gacha'){showError('No album specified.');return false;}
- try{const res=await fetch(`${location.origin}/api/album/${id}`);if(!res.ok)throw new Error(`Album "${id}" not found.`);album=await res.json();
+ // /api/card returns your own copy if you have one, otherwise the card owner's (streamed through the server)
+ const from=new URLSearchParams(location.search).get('from');
+ try{const res=await fetch(`${location.origin}/api/card/${id}${from?`?from=${encodeURIComponent(from)}`:''}`);if(!res.ok)throw new Error(`Album "${id}" not found.`);const card=await res.json();album=card.album;album._from=card.from||null;
   if(!album.tracks||!album.tracks.length)throw new Error('This album has no tracks.');
   album.artist=[album.artist,album.year].filter(Boolean).join(' \xB7 ');}
  catch(e){showError(e.message);return false;}
- if('serviceWorker' in navigator&&navigator.serviceWorker.controller){navigator.serviceWorker.controller.postMessage({type:'CACHE_ALBUM',albumId:id,tracks:album.tracks.map(t=>({file:t.file})),cover:true});}
+ if(!album._from&&'serviceWorker' in navigator&&navigator.serviceWorker.controller){navigator.serviceWorker.controller.postMessage({type:'CACHE_ALBUM',albumId:id,tracks:album.tracks.map(t=>({file:t.file})),cover:true});}
  return true;}
 
 /* ---------- playback ---------- */
