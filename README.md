@@ -113,9 +113,11 @@ These are used by the frontend automatically, but useful to know:
 
 ## Launcher machine
 
-`/play/:id` opens a 3D capsule-toy machine. Its model is designed in Claude's 3D Builds and exported to one file,
-`static/gacha-machine.bin` (about 700 KB), by `tools/export-gacha-machine.py`; `src/flat-launch.js` animates it. If the file or
-WebGL is missing, the page goes straight to the player.
+`/play/:id` opens a photo-real capsule-toy machine. Its model is designed in Claude's 3D Builds and exported by
+`tools/export-gacha-machine.py` to one file, `static/gacha-machine.bin` (about 1 MB: meshes, baked corner shading and the
+photographed room that lights it, "esplanade" from Poly Haven, CC0). `src/flat-launch.js` animates it. While the capsule is
+inside the machine, the pixel screen plays one of ten little films from `src/flat-launch-show.js`; all ten play before any
+repeats. To add one, add a function to `F` there. If the model file or WebGL is missing, the page goes straight to the player.
 
 ## Discovery feed
 
