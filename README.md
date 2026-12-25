@@ -111,6 +111,12 @@ These are used by the frontend automatically, but useful to know:
 
 ---
 
+## Launcher machine
+
+`/play/:id` opens a 3D capsule-toy machine. Its model is designed in Claude's 3D Builds and exported to one file,
+`static/gacha-machine.bin` (about 700 KB), by `tools/export-gacha-machine.py`; `src/flat-launch.js` animates it. If the file or
+WebGL is missing, the page goes straight to the player.
+
 ## Discovery feed
 
 The bell in the library header opens up to 3 new artists (a track each, with a 30-second Deezer preview) found through

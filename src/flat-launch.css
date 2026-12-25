@@ -15,7 +15,7 @@
 #hint.on{opacity:1;animation:hb 1s steps(2,jump-none) infinite}@keyframes hb{50%{opacity:.25}}
 #lp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #ring{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;pointer-events:none}
-#hint{bottom:18px;line-height:1.7}#hint small{display:block;font-size:9px;letter-spacing:.2em;color:var(--dm);text-shadow:none}
+#hint{bottom:18px;line-height:1.7}#hint span{display:inline-block;padding:9px 18px 9px;border:1px solid var(--ln);border-radius:6px;background:color-mix(in srgb,var(--bg) 86%,transparent)}#hint small{display:block;font-size:9px;letter-spacing:.2em;color:var(--dm);text-shadow:none}
 .rc-hidden{display:none!important}
 /* hand-off: the launcher screen collapses like a CRT switching off, uncovering the player */
 #lp.off{animation:crt .5s cubic-bezier(.4,0,1,1) forwards}
