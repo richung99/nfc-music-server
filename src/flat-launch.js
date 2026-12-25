@@ -44,6 +44,8 @@ const say=t=>{elMsg.style.display='flex';elMsg.textContent=t;};
  // not in your library: it may be someone's album card; it joins the drum for this run only
  if(TI<0){try{const from=new URLSearchParams(location.search).get('from');const r=await fetch(`/api/card/${encodeURIComponent(ID)}${from?`?from=${encodeURIComponent(from)}`:''}`);if(!r.ok)throw 0;const c=await r.json(),a=c.album;
    if(!c.from){TI=AL.findIndex(x=>x.id===a.id);}else{FROM=String(c.from.name||'').toUpperCase().slice(0,14);AL.push({id:a.id,title:a.title||a.id,artist:a.artist||'—',genre:(a.genre||'OTHER').toString().toUpperCase(),cover:a.cover||null,hue:hue(a.title||a.id),img:null,ready:false});TI=AL.length-1;}}catch(e){}}
+ // a card for your own album while no Drive is connected: ask once, then come back to this card
+ if(TI<0){try{const m=await(await fetch('/api/me')).json();if(m.multiTenant&&m.email&&!m.driveLinked&&!sessionStorage.getItem('rc_drive_ask')){sessionStorage.setItem('rc_drive_ask','1');location.replace('/auth/google?back='+encodeURIComponent(location.pathname+location.search));return;}}catch(e){}}
  if(TI<0||!AL.length){DIRECT();return;}
  N=AL.length;st.L=Math.max(12,Math.min(30,N*2));
  MB=await mbin;if(!MB){DIRECT();return;}

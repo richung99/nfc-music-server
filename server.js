@@ -113,7 +113,10 @@ app.use((req, res, next) => {
 app.get('/auth/google', (req, res) => {
   if (!MULTI_TENANT) return res.status(404).send('Not available in single-household mode.');
   try {
-    res.redirect(googleAuth.getAuthUrl());
+    // where to land afterwards; only ever a path on this site
+    const back = String(req.query.back || '');
+    if (/^\/(?![\/\\])/.test(back)) req.session.returnTo = back;
+    res.redirect(googleAuth.getAuthUrl(req.user && req.user.email));
   } catch (e) {
     res.status(500).send(`Google sign-in isn't configured: ${e.message}`);
   }
@@ -122,14 +125,17 @@ app.get('/auth/google', (req, res) => {
 app.get('/auth/google/callback', async (req, res) => {
   if (!MULTI_TENANT) return res.status(404).send('Not available in single-household mode.');
   const { code, error } = req.query;
-  if (error) return res.redirect(`/login.html?error=${encodeURIComponent(error)}`);
+  // cancelled while already signed in: just go back to the library
+  if (error && req.user) delete req.session.returnTo;
+  if (error) return res.redirect(req.user ? '/?drive=no' : `/login.html?error=${encodeURIComponent(error)}`);
   try {
     const user = await googleAuth.handleCallback(code);
     req.session.userId = user.id;
     // only ever a path on this site (never //host or a full URL)
     const back = typeof req.session.returnTo === 'string' && /^\/(?!\/)/.test(req.session.returnTo) ? req.session.returnTo : '/';
     delete req.session.returnTo;
-    res.redirect(back);
+    const linked = auth.findUserById(user.id)?.drive?.refreshToken;
+    res.redirect(back === '/' && !linked ? '/?drive=no' : back);
   } catch (e) {
     console.error('[auth] Google callback failed:', e.message);
     res.redirect(`/login.html?error=${encodeURIComponent('Sign-in failed. If you are not on the test-user allowlist, Google will not let you sign in.')}`);
@@ -247,7 +253,7 @@ app.get('/drive-audio/:fileId', auth.requireAuth, async (req, res) => {
 
 // Serve the frontend (index.html + assets) from /public
 // Drive-backed library for signed-in users (see drive-library.js)
-const driveLib = MULTI_TENANT ? require('./drive-library')(googleAuth.driveForUser) : null;
+const driveLib = MULTI_TENANT ? require('./drive-library')(googleAuth.driveForUser, { isLinkError: googleAuth.isLinkError, onUnlinked: auth.clearDriveRefreshToken }) : null;
 if (driveLib) { app.locals.driveLib = driveLib; app.use(driveLib); }
 
 app.use(express.static(path.join(__dirname, 'public')));

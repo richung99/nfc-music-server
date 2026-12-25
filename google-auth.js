@@ -19,11 +19,12 @@
 const { google } = require('googleapis');
 const auth = require('./auth');
 
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
 const SCOPES = [
   'openid',
   'https://www.googleapis.com/auth/userinfo.email',
   'https://www.googleapis.com/auth/userinfo.profile',
-  'https://www.googleapis.com/auth/drive',   // read + write: the library folder is user-made, and uploads add album folders to it
+  DRIVE_SCOPE,   // read + write: the library folder is user-made, and uploads add album folders to it
 ];
 
 function redirectUri() {
@@ -44,7 +45,7 @@ function newOAuth2Client() {
   );
 }
 
-function getAuthUrl() {
+function getAuthUrl(email) {
   const client = newOAuth2Client();
   return client.generateAuthUrl({
     access_type: 'offline',   // request a refresh_token
@@ -52,6 +53,7 @@ function getAuthUrl() {
                                // get a refresh_token even for returning users
                                // (Google only issues one on first consent otherwise)
     scope: SCOPES,
+    ...(email ? { login_hint: email } : {}), // already signed in: skip the account picker
   });
 }
 
@@ -76,10 +78,15 @@ async function handleCallback(code) {
     picture: payload.picture,
   });
 
+  // Google's consent screen lets people leave the Drive box unticked. The sign-in
+  // still works then, but the token can't read Drive, so don't store it as a link
+  // (and don't replace an earlier one that does work).
+  const driveGranted = String(tokens.scope || '').split(' ').includes(DRIVE_SCOPE);
+
   // Google only sends a refresh_token on the user's FIRST consent (or when
   // prompt=consent forces re-consent, which we always do above) — guard
   // anyway in case a future change drops that.
-  if (tokens.refresh_token) {
+  if (tokens.refresh_token && driveGranted) {
     auth.saveDriveRefreshToken(user.id, tokens.refresh_token);
   }
 
@@ -98,8 +105,16 @@ function clientForUser(user) {
   return client;
 }
 
+// True when a Drive call failed because the link itself is no good: the Drive box
+// was left unticked, access was removed, or Google expired the token.
+function isLinkError(e) {
+  const status = Number(e && (e.code || (e.response && e.response.status)));
+  const text = `${(e && e.message) || ''} ${JSON.stringify((e && e.response && e.response.data && e.response.data.error) || '')}`;
+  return /invalid_grant/i.test(text) || (status === 403 && /insufficient authentication scopes|insufficientPermissions|ACCESS_TOKEN_SCOPE/i.test(text));
+}
+
 function driveForUser(user) {
   return google.drive({ version: 'v3', auth: clientForUser(user) });
 }
 
-module.exports = { getAuthUrl, handleCallback, driveForUser, clientForUser };
+module.exports = { isLinkError, getAuthUrl, handleCallback, driveForUser, clientForUser };

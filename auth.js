@@ -123,6 +123,14 @@ function saveDriveRefreshToken(userId, refreshToken) {
   user.drive.refreshToken = refreshToken;
   saveUsers(users);
 }
+// The link stopped working: forget the token (the chosen folder is kept for when they reconnect).
+function clearDriveRefreshToken(userId) {
+  const users = loadUsers();
+  const user = users.find(u => u.id === userId);
+  if (!user || !user.drive) return;
+  delete user.drive.refreshToken;
+  saveUsers(users);
+}
 function saveDriveFolder(userId, folderId, folderName) {
   const users = loadUsers();
   const user = users.find(u => u.id === userId);
@@ -186,6 +194,6 @@ module.exports = {
   createInvite, findUnusedInvite,
   createUser, authenticate, findUserById, findUserByEmail,
   findUserByGoogleId, findOrCreateGoogleUser,
-  saveDriveRefreshToken, saveDriveFolder,
+  saveDriveRefreshToken, clearDriveRefreshToken, saveDriveFolder,
   attachUser, requireAuth,
 };

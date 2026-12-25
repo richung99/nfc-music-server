@@ -122,3 +122,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .dci em{font:normal 9px 'Space Mono';letter-spacing:.08em;color:var(--dm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dpb{height:3px;margin-top:4px;background:var(--ln);border-radius:2px;overflow:hidden}.dpb i{display:block;height:100%;width:0;background:var(--ac)}
 .dcp{flex:none;width:64px;min-height:44px;padding-top:16px}
+
+/* shown only when the library is empty because no Drive is connected */
+.key.lnk{position:absolute;left:50%;top:50%;margin:-31px 0 0;transform:translateX(-50%);width:min(260px,80%);min-height:62px;z-index:6}
+#drumw:has(.lnk) #drum,#drumw:has(.lnk) .brk{display:none}

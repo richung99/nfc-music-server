@@ -70,11 +70,12 @@ document.addEventListener('click',e=>{
  const pb=e.target.closest('.pals button');if(pb){applyPal(+pb.dataset.pal);render();return;}
  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;if(a!=='go'||true)focusF=null;
  if(a==='back'){location.href='/';return;}
+ if(NEEDL&&(a==='pick'||a==='send')){location.href='/auth/google?back=/upload';return;}   // ask before any files are chosen, so none are lost
  if(a==='pick')$('#fi').click();else if(a==='cover')$('#fc').click();
  else if(a==='next'){step=Math.min(3,step+1);render();}else if(a==='prev'){step=Math.max(0,step-1);render();}
  else if(a==='go'){const s=+b.dataset.s;let ok=true;for(let i=0;i<s;i++)if(i===0&&!files.length||i===2&&!F.t.trim()&&s>2)ok=false;if(phase==='idle'&&ok){step=s;render();}}
  else if(a==='send')send();
- else if(a==='reauth'){location.href='/auth/google';}
+ else if(a==='reauth'){location.href='/auth/google?back=/upload';}
  else if(a==='rm'){files.splice(+b.dataset.i,1);render();}
  else if(a==='genre'){F.g=F.g.trim().toUpperCase()===b.dataset.g?'':b.dataset.g;focusF=null;render();}
  else if(a==='again'){errMsg='';F.t=F.a=F.y=F.g='';files=[];cover=null;coverUrl='';step=0;phase='idle';render();}});
@@ -85,3 +86,4 @@ document.addEventListener('dragover',e=>e.preventDefault());
 document.addEventListener('drop',e=>{e.preventDefault();const L=[...e.dataTransfer.files];const au=sortF(L);if(au.length)addFiles(au);const im=L.find(f=>/^image\//.test(f.type));if(im)setCover(im);else render();});
 setInterval(()=>{if(phase==='up')drawBars();},80);
 applyPal(S.pal);render();
+let NEEDL=false;fetch('/api/me').then(r=>r.json()).then(m=>{NEEDL=!!(m.multiTenant&&m.email&&!m.driveLinked);}).catch(()=>{});

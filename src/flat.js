@@ -64,7 +64,7 @@ async function loadDisc(){try{const r=await fetch('/api/discoveries');if(!r.ok)r
 function discStop(){DA.pause();DI=-1;}
 function discCard(){const L=DISC.list;
  const body=L.length?L.map((d,i)=>`<div class="dc ${i===DI?'on':''}"><div class="cov dcv ${d.albumCover?'im':''}">${d.albumCover?`<img src="${esc(d.albumCover)}" alt="" loading="lazy">`:''}</div><div class="dci"><b>${esc(d.artist).toUpperCase()}</b><span>${esc(d.track)}</span><em>${esc(d.album||'')}${d.similarTo?` &middot; LIKE ${esc(d.similarTo).toUpperCase()}`:''}</em><div class="dpb"><i id="dpb${i}"></i></div></div><button class="key dcp" data-a="dplay" data-i="${i}"><i></i>${i===DI?'STOP':'PLAY'}</button></div>`).join('')
-  :`<div class="lcd"><i class="sw"></i><div class="tt">${DISC.needsDrive?'NO DRIVE':DISC.refreshing?'DIGGING':'NOTHING YET'}</div><div class="l3">${DISC.needsDrive?'LINK YOUR DRIVE':DISC.refreshing?'CHECK BACK IN A MINUTE':'NEXT DROP 9AM / 9PM'}</div></div>`;
+  :`<div class="lcd"><i class="sw"></i><div class="tt">${DISC.needsDrive?'NO DRIVE':DISC.refreshing?'DIGGING':'NOTHING YET'}</div><div class="l3">${DISC.needsDrive?'<span data-a="link" style="cursor:pointer">TAP TO CONNECT DRIVE</span>':DISC.refreshing?'CHECK BACK IN A MINUTE':'NEXT DROP 9AM / 9PM'}</div></div>`;
  $('#spin').innerHTML=`<div class="sp-card dsc"><div class="sp-top"><b>DISCOVER</b><span class="sil">${L.length} NEW</span><button class="x" data-a="spclose" aria-label="Close">X</button></div><div class="dcl">${body}</div></div>`;}
 function openDisc(){const sp=$('#spin');sp.style.setProperty('--hh',$('.hd').offsetHeight+'px');sp.className='on';discCard();
  if(DISC.at){try{localStorage.setItem('rc_disc_seen',DISC.at);}catch(e){}}const b=document.querySelector('.dsk');if(b)b.classList.remove('on');act('discovery-open');loadDisc().then(()=>{if($('#spin .dsc'))discCard();});}
@@ -200,9 +200,9 @@ async function aiRemove(){try{const r=await fetch('/api/ai-key',{method:'DELETE'
 function bindLib(){
  $('#gk').onclick=e=>{const b=e.target.closest('[data-g]');if(!b||S.busy)return;tick(1200);setGenre(+b.dataset.g);};
  $('#q').oninput=e=>{S.q=e.target.value;rot=0;buildDrum();};
- $('#bPlay').onclick=()=>playItem(curAl());$('#bShuf').onclick=shuffle;$('#bSpin').onclick=()=>{if(!S.busy)openSpin();};
+ $('#bPlay').onclick=()=>NEEDL?goLink():playItem(curAl());$('#bShuf').onclick=()=>NEEDL?goLink():shuffle();$('#bSpin').onclick=()=>{if(NEEDL)goLink();else if(!S.busy)openSpin();};
  const w=$('#drumw');let d=null;
- w.onpointerdown=e=>{if(S.busy)return;cancelAnimationFrame(anim);w.setPointerCapture(e.pointerId);d={y:e.clientY,r0:rot,pts:[[performance.now(),e.clientY]],mv:false,tgt:e.target};w.style.cursor='grabbing';};
+ w.onpointerdown=e=>{if(e.target.closest('.lnk'))return;if(S.busy)return;cancelAnimationFrame(anim);w.setPointerCapture(e.pointerId);d={y:e.clientY,r0:rot,pts:[[performance.now(),e.clientY]],mv:false,tgt:e.target};w.style.cursor='grabbing';};
  w.onpointermove=e=>{if(!d)return;const dy=e.clientY-d.y;if(Math.abs(dy)>6)d.mv=true;if(d.mv&&L.length){setRot(d.r0-dy/PITCH);d.pts.push([performance.now(),e.clientY]);if(d.pts.length>6)d.pts.shift();}};
  w.onpointerup=e=>{if(!d)return;w.style.cursor='grab';const dd=d;d=null;
   if(!dd.mv){const it=dd.tgt.closest&&dd.tgt.closest('.it');if(it){const i=+it.dataset.i,n=L.length;let k=md(i-Math.round(rot),n);if(k>n/2)k-=n;if(k===0)playItem(L[i]);else animTo(Math.round(rot)+k,380);}return;}
@@ -214,16 +214,22 @@ function bindLib(){
 document.addEventListener('click',e=>{
  const pb=e.target.closest('.pals button');if(pb){applyPal(+pb.dataset.pal,true);return;}
  const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
- if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='disc')openDisc();else if(k==='dplay')discPlay(+a.dataset.i);else if(k==='aiprov'){AIP=+a.dataset.i;aiCard();}else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();});
+ if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='link')goLink();else if(k==='disc')openDisc();else if(k==='dplay')discPlay(+a.dataset.i);else if(k==='aiprov'){AIP=+a.dataset.i;aiCard();}else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();});
 document.addEventListener('click',e=>{if(e.target.id==='spin')closeSpin();});
 const QUIPS=['PLEASE STAND BY','DRUM RPM: ENOUGH','NO SHUFFLING WAS HARMED','PRESS ANY KEY. NOT THAT ONE.','NOW WITH 40% MORE KNOB','SERIOUSLY GOOD MUSIC ONLY'];
 setInterval(()=>{if(document.hidden||S.busy||GP.open||Date.now()-idleT<8000||!$('#lcd'))return;const a=curAl(),l3=$('#lcd .l3');if(l3&&a&&!a.mix){l3.textContent=QUIPS[Math.floor(Math.random()*QUIPS.length)];setTimeout(()=>{if(l3.isConnected)l3.textContent=a.a.toUpperCase();},2600);}idleT=Date.now();},3000);
 /* ---------- init ---------- */
+/* ---------- Drive link: only asked for when it is missing and needed (empty library, or a key that needs music) ---------- */
+let NEEDL=false;const goLink=()=>{location.href='/auth/google?back='+encodeURIComponent('/');};
+async function checkLink(){try{const m=await(await fetch('/api/me')).json();NEEDL=!!(m.multiTenant&&m.email&&!m.driveLinked);}catch(e){}if(!NEEDL)return false;
+ const no=/[?&]drive=no\b/.test(location.search);if(no)history.replaceState(null,'','/');
+ lcdSet('RC-01','NO DRIVE',no?'NOT CONNECTED':'NO ALBUMS',no?'TICK THE GOOGLE DRIVE BOX':'YOUR MUSIC LIVES IN YOUR DRIVE');
+ if(!$('#drumw .lnk'))$('#drumw').insertAdjacentHTML('beforeend','<button class="key ac lnk" data-a="link"><i></i>Connect Google Drive</button>');return true;}
 async function init(){
  $('#app').innerHTML=libHTML();applyPal(S.pal);
  try{const r=await fetch('/api/ai-key');if(r.ok)AIK=await r.json();}catch(e){}
  loadDisc();
- let albums=[];try{const r=await fetch('/api/albums');if(!r.ok)throw new Error('SERVER '+r.status);albums=await r.json();}catch(e){lcdSet('RC-01','ERROR','CANNOT LOAD',esc(e.message||'OFFLINE'));}
+ let albums=[],bad='';try{const r=await fetch('/api/albums');if(!r.ok)throw new Error('SERVER '+r.status);albums=await r.json();}catch(e){bad=e.message||'OFFLINE';}
  AL=albums.filter(a=>!a.hidden).map(mapAlbum);
  const gs=[...new Set(AL.map(a=>a.g).filter(g=>g&&g.toLowerCase()!=='developer'))].sort();
  AL=AL.filter(a=>a.g.toLowerCase()!=='developer');
@@ -231,6 +237,7 @@ async function init(){
  $('#app').innerHTML=libHTML();bindLib();applyPal(S.pal);
  await Promise.all([loadAll(),fetchSaved(),fetchBatch()]);
  setGenre(0);
- if(!AL.length){lcdSet('RC-01','EMPTY','NO ALBUMS','<a href="/upload" style="color:inherit">+ ADD ALBUM</a>');}
+ if(bad)lcdSet('RC-01','ERROR','CANNOT LOAD',esc(bad));
+ else if(!AL.length&&!await checkLink()){lcdSet('RC-01','EMPTY','NO ALBUMS','<a href="/upload" style="color:inherit">+ ADD ALBUM</a>');}
 }
 init();

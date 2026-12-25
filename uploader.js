@@ -716,6 +716,11 @@ router.post('/process', (req, res) => {
       if (!title || !albumId) {
         return res.status(400).json({ error: 'Title and album ID are required.' });
       }
+      // With accounts, albums belong in the person's own Drive. Without a link they would land on
+      // this server's disk, which is wiped on every deploy.
+      if (process.env.MULTI_TENANT === '1' && !(req.user && req.user.drive && req.user.drive.refreshToken)) {
+        throw Object.assign(new Error('insufficient scope: Drive not connected'), { code: 403 });
+      }
 
       const audioFiles = req.files['audio'] || [];
       const coverFiles = req.files['cover'] || [];
@@ -858,7 +863,7 @@ router.post('/process', (req, res) => {
           try { fs.unlinkSync(f.path); } catch (_) {}
         });
       });
-      if (driveUp.isScopeError(err)) {
+      if (driveUp.isScopeError(err) || googleAuth.isLinkError(err)) {
         // Signed in before uploads existed: the stored token is read-only.
         return res.status(403).json({ error: 'needs_drive_write' });
       }

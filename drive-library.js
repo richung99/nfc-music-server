@@ -8,7 +8,8 @@ const FOLDER_TYPE = 'application/vnd.google-apps.folder';
 const CACHE_MS = 5 * 60 * 1000;
 const TYPES = { m4a: 'audio/mp4', mp3: 'audio/mpeg', flac: 'audio/flac', jpg: 'image/jpeg' };
 
-module.exports = function driveLibrary(driveForUser) {
+// isLinkError(e): the account's Drive connection itself is no good; onUnlinked(userId): forget it.
+module.exports = function driveLibrary(driveForUser, { isLinkError = () => false, onUnlinked = () => {} } = {}) {
   const router = express.Router();
   const cache = new Map(); // userId -> { at, promise }
 
@@ -85,6 +86,13 @@ module.exports = function driveLibrary(driveForUser) {
   router.use((req, res, next) => (req.user?.drive?.refreshToken ? next() : next('router')));
 
   const wrap = fn => (req, res, next) => fn(req, res, next).catch(e => {
+    if (isLinkError(e) && !res.headersSent) {
+      // Not a fault to report: the account just isn't connected any more. The pages ask to reconnect.
+      console.warn('[drive] link no longer works for', req.user.id);
+      onUnlinked(req.user.id);
+      cache.delete(req.user.id);
+      return req.path === '/api/albums' ? res.json([]) : res.status(403).json({ error: 'needs_drive' });
+    }
     console.error('[drive]', e.message);
     if (!res.headersSent) res.status(502).json({ error: `Google Drive: ${e.message}` });
   });
