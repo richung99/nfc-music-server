@@ -1,0 +1,35 @@
+/* buddies.js — the ready-made pixel buddies, shared by the player and the sign-in page. The first one is the default. */
+const BW=16,BH=12;
+// 14 x 12, drawn solid so they read at a glance: a/b are the two dance poses, z replaces rows of a while paused
+const SPR={
+ LISTENER:{a:['...XXXXXXXX...','..X........X..','.X.XXXXXXXX.X.','.X.XXXXXXXX.X.','XX.X..XX..X.XX','XX.X..XX..X.XX','XX.XXXXXXXX.XX','XX.XXX..XXX.XX','...XXXXXXXX...','...XXXXXXXX...','...XX.XX.XX...','..............'],
+  b:['..............','...XXXXXXXX...','..X........X..','.X.XXXXXXXX.X.','.X.XXXXXXXX.X.','XX.X..XX..X.XX','XX.X..XX..X.XX','XX.XXXXXXXX.XX','XX.XXX..XXX.XX','...XXXXXXXX...','...XXXXXXXX...','..XX..XX..XX..'],z:{4:'XX.XXXXXXXX.XX'}},
+ CAPSULE:{a:['....XXXXXX....','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','..............','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','..XXXXXXXXXX..','....XXXXXX....','...XX....XX...'],
+  b:['..............','....XXXXXX....','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','..XXXXXXXXXX..','....XXXXXX....','..XX......XX..'],z:{3:'.XXXXXXXXXXXX.'}},
+ BOOMBOX:{a:['...XXXXXXXX...','...X......X...','XXXXXXXXXXXXXX','XXXXXXXXXXXXXX','XX...XXXX...XX','XX.X.XXXX.X.XX','XX...XXXX...XX','XXXXXXXXXXXXXX','XXXX......XXXX','XXXXXXXXXXXXXX','..XX......XX..','..............'],
+  b:['..............','...XXXXXXXX...','...X......X...','XXXXXXXXXXXXXX','XX...XXXX...XX','XX.X.XXXX.X.XX','XX...XXXX...XX','XXXXXXXXXXXXXX','XXXX......XXXX','XXXXX....XXXXX','XXXXXXXXXXXXXX','.XX........XX.'],z:{4:'XXXXXXXXXXXXXX',5:'XX...XXXX...XX',6:'XXXXXXXXXXXXXX'}},
+ NOTE:{a:['.........XXXX.','.........XXXXX','.........XX.XX','.........XX..X','.........XX...','..XXXXXXXXX...','.XXXXXXXXXX...','XX.XXXX.XXX...','XX.XXXX.XXX...','XXXX..XXXXX...','.XXXXXXXXX....','..XXXXXXX.....'],
+  b:['.........XX...','.........XXXX.','.........XXXXX','.........XX.XX','.........XX...','..XXXXXXXXX...','.XXXXXXXXXX...','XX.XXXX.XXX...','XX.XXXX.XXX...','XXX....XXXX...','.XXX..XXXX....','..XXXXXXX.....'],z:{7:'XXXXXXXXXXX...',8:'X..XXX..XXX...'}},
+ FROG:{a:['..XXX....XXX..','.XX.XX..XX.XX.','.XX.XX..XX.XX.','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XX..........XX','XXX........XXX','XXXXXXXXXXXXXX','.XXXXXXXXXXXX.','..XXXXXXXXXX..','.XXX.XXXX.XXX.','XXXX......XXXX'],
+  b:['..............','..XXX....XXX..','.XX.XX..XX.XX.','.XX.XX..XX.XX.','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XX..........XX','XXX........XXX','XXXXXXXXXXXXXX','.XXXXXXXXXXXX.','.XXX.XXXX.XXX.','XXXX......XXXX'],z:{1:'.XXXXX..XXXXX.',5:'XXXXXXXXXXXXXX',6:'XX..........XX'}},
+ ROBOT:{a:['......XX......','..XXXXXXXXXX..','..XXXXXXXXXX..','..X..XXXX..X..','..X..XXXX..X..','..XXXXXXXXXX..','..XX......XX..','..XXXXXXXXXX..','..............','XXXXXXXXXXXXXX','X..XXXXXXXX..X','X..XX....XX..X'],
+  b:['......XX......','..XXXXXXXXXX..','..XXXXXXXXXX..','..X..XXXX..X..','X.X..XXXX..X.X','X.XXXXXXXXXX.X','X.XX......XX.X','X.XXXXXXXXXX.X','X............X','XXXXXXXXXXXXXX','...XXXXXXXX...','...XX....XX...'],z:{3:'..XXXXXXXXXX..'}},
+ GHOST:{a:['...XXXXXXXX...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','.XXXXX..XXXXX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XXX.XXXX.XXX.','.XX...XX...XX.'],
+  b:['...XXXXXXXX...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XXXXX..XXXXX.','..XXX....XXX..'],z:{3:'.XXXXXXXXXXXX.',6:'.XXXXXXXXXXXX.'}},
+ CAT:{a:['.XX........XX.','.XXX......XXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX..','..XXXXXXXXXX..','..XXXXXXXXXXXX','..XX.XX.XX.XX.'],
+  b:['.XX........XX.','.XXX......XXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX.X','..XXXXXXXXXX.X','..XXXXXXXXXXXX','..XX.XX.XX.XX.'],z:{4:'.XXXXXXXXXXXX.'}},
+ ALIEN:{a:['..XXXXXXXXXX..','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XX...XXXX...XX','XX....XX....XX','XXX...XX...XXX','.XXXXXXXXXXXX.','..XXXX..XXXX..','...XXXXXXXX...','.....XXXX.....','..XXXXXXXXXX..','..X.XX..XX.X..'],
+  b:['..XXXXXXXXXX..','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XX...XXXX...XX','XX....XX....XX','XXX...XX...XXX','.XXXXXXXXXXXX.','..XXXX..XXXX..','X..XXXXXXXX..X','XX...XXXX...XX','.XXXXXXXXXXXX.','....XX..XX....'],z:{3:'XXXXXXXXXXXXXX',4:'XXXXXXXXXXXXXX'}},
+ INVADER:{a:['..X........X..','...X......X...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','XXX..XXXX..XXX','XXXXXXXXXXXXXX','X.XXXXXXXXXX.X','X.XXXXXXXXXX.X','X.XX......XX.X','...XXX..XXX...','..............'],
+  b:['..X........X..','X..X......X..X','X.XXXXXXXXXX.X','XXXXXXXXXXXXXX','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','..XXXXXXXXXX..','..XXXXXXXXXX..','..XX......XX..','.XX........XX.','XX..........XX'],z:{4:'.XXXXXXXXXXXX.'}},
+ BLOB:{a:['....XXXXXX....','...XXXXXXXX...','..XXXXXXXXXX..','..XXXXXXXXXX..','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','.XXX......XXX.','.XXXX....XXXX.','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XXXXXXXXXXXXXX'],
+  b:['..............','..............','.....XXXX.....','...XXXXXXXX...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','XXX..XXXX..XXX','XXXXXXXXXXXXXX','XXXX......XXXX','XXXXXXXXXXXXXX','XXXXXXXXXXXXXX'],z:{4:'.XXXXXXXXXXXX.',7:'.XXXXXXXXXXXX.'}},
+ BUNNY:{a:['..XXX....XXX..','..XXX....XXX..','..XXX....XXX..','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX..','...XXX..XXX...'],
+  b:['..XXX.........','..XXX...XXXXX.','..XXX....XXXXX','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX..','..XXX....XXX..'],z:{5:'.XXXXXXXXXXXX.'}},
+ CASSETTE:{a:['..............','XXXXXXXXXXXXXX','X............X','X............X','XXXXXXXXXXXXXX','XX...XXXX...XX','XX.X.XXXX.X.XX','XX...XXXX...XX','XXXXXXXXXXXXXX','XXXX......XXXX','XXX.XXXXXX.XXX','..............'],
+  b:['..............','XXXXXXXXXXXXXX','X............X','X............X','XXXXXXXXXXXXXX','XX..XXXXX..XXX','XX...XXXX...XX','XXX..XXXXX..XX','XXXXXXXXXXXXXX','XXXX......XXXX','XXX.XXXXXX.XXX','..............'],z:{}}};
+const blank=()=>Array.from({length:BH},()=>Array(BW).fill(0));
+function mk(rows,dy){const g=blank(),h=rows.length,w=rows[0].length,x0=Math.floor((BW-w)/2),y0=Math.floor((BH-h)/2)+dy;rows.forEach((r,y)=>[...r].forEach((c,x)=>{const gx=x0+x,gy=y0+y;if(c==='X'&&gx>=0&&gx<BW&&gy>=0&&gy<BH)g[gy][gx]=1;}));return g;}
+function preset(n){const s=SPR[n],nap=s.a.map((r,i)=>s.z[i]||r);return {name:n,fps:3,play:[mk(s.a,0),mk(s.b,0)],pause:[mk(nap,0)]};}
+const PRES=['LISTENER','CAPSULE','BOOMBOX','NOTE','FROG','ROBOT','GHOST','CAT','ALIEN','INVADER','BLOB','BUNNY','CASSETTE'];
+function drawBuddy(cv,g){if(!cv)return;const x=cv.getContext('2d');x.clearRect(0,0,BW,BH);x.fillStyle=getComputedStyle($('#phone')).getPropertyValue('--lcd');for(let y=0;y<BH;y++)for(let i=0;i<BW;i++)if(g[y][i])x.fillRect(i,y,1,1);}

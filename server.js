@@ -629,7 +629,7 @@ app.get('/api/buddy', maybeRequireAuth, (req, res) => {
     const b = cleanBuddy(JSON.parse(fs.readFileSync(buddyFileFor(req), 'utf-8')));
     if (b) return res.json(b);
   } catch (e) { /* none saved yet */ }
-  res.json(null); // nothing saved yet — the client falls back to the default Robot
+  res.json(null); // nothing saved yet — the client falls back to the default buddy (src/buddies.js)
 });
 app.put('/api/buddy', maybeRequireAuth, (req, res) => {
   const b = cleanBuddy(req.body);

@@ -5,14 +5,6 @@ const S={pal:lsGet('rc_pal',0),busy:false};
 function lcdMsg(a,b){const t=$('#lcd1 .tt'),l=$('#lcd1 .l3');if(!t)return;const o=[t.textContent,l.textContent];t.textContent=a;l.textContent=b;setTimeout(()=>{if(t.isConnected){t.textContent=o[0];l.textContent=o[1];}},1400);}
 function refreshLib(){render(true);}
 /* ---------- palettes ---------- */
-const PAL=[
- {n:'BLUEPRINT',bg:'#0e1420',pn:'#172033',ln:'#27344f',tx:'#dbe6ff',dm:'#7283a8',ac:'#5b8cff',fg:'#06101f',lcd:'#8fe3ff',lb:'#050b14',sel:'#14213d'},
- {n:'PHOSPHOR',bg:'#0d1411',pn:'#15201b',ln:'#254036',tx:'#d3f0dd',dm:'#6d927d',ac:'#4dffa0',fg:'#03160d',lcd:'#7dff9c',lb:'#040a06',sel:'#12281e'},
- {n:'LILAC',bg:'#14101c',pn:'#1e1829',ln:'#352a4c',tx:'#e8defa',dm:'#8d7cb0',ac:'#b98cff',fg:'#14081f',lcd:'#e2c4ff',lb:'#0a0610',sel:'#231a36'},
- {n:'LIME',bg:'#121410',pn:'#1c2018',ln:'#343c2b',tx:'#e6ecd8',dm:'#848e6e',ac:'#c9f23a',fg:'#141a02',lcd:'#dfff6a',lb:'#080a04',sel:'#1f260f'},
- {n:'ROSE',bg:'#1a1216',pn:'#261a21',ln:'#442b37',tx:'#f6dfe8',dm:'#a37888',ac:'#ff6fa8',fg:'#200612',lcd:'#ffb3d1',lb:'#0d0508',sel:'#2c1620'},
- {n:'ICE',bg:'#101214',pn:'#1a1d21',ln:'#2d3238',tx:'#e8ecef',dm:'#7f8891',ac:'#ffe066',fg:'#1a1500',lcd:'#e9f4ff',lb:'#07090b',sel:'#1d1e12'}];
-const rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`};
 function applyPal(i,say){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone').style;
  st.setProperty('--bg',p.bg);st.setProperty('--pn',p.pn);st.setProperty('--ln',p.ln);st.setProperty('--tx',p.tx);st.setProperty('--dm',p.dm);st.setProperty('--ac',p.ac);st.setProperty('--acfg',p.fg);
  st.setProperty('--lcd',p.lcd);st.setProperty('--lcdbg',p.lb);st.setProperty('--sel',p.sel);st.setProperty('--gr',rgba(p.tx,.035));st.setProperty('--acg',rgba(p.ac,.55));st.setProperty('--acg2',rgba(p.ac,.3));
@@ -127,35 +119,14 @@ function upd(){if(!$('#pb'))return;rulerSet();const bt=$('#bt');if(bt)bt.textCon
 function showError(msg){let e=$('#err');if(!e){e=document.createElement('div');e.id='err';e.className='st-err';$('#phone').appendChild(e);}e.innerHTML=`<b>ERROR</b><span>${esc(msg)}</span>${keyCap('l','lib','library','data-a="back"')}`;e.className='st-err on';}
 
 /* ---- buddy (per-account animated pixel pet) ---- */
-const BW=16,BH=12,MAXF=4;
-// 14 x 12, drawn solid so they read at a glance: a/b are the two dance poses, z replaces rows of a while paused
-const SPR={
- ROBOT:{a:['......XX......','..XXXXXXXXXX..','..XXXXXXXXXX..','..X..XXXX..X..','..X..XXXX..X..','..XXXXXXXXXX..','..XX......XX..','..XXXXXXXXXX..','..............','XXXXXXXXXXXXXX','X..XXXXXXXX..X','X..XX....XX..X'],
-  b:['......XX......','..XXXXXXXXXX..','..XXXXXXXXXX..','..X..XXXX..X..','X.X..XXXX..X.X','X.XXXXXXXXXX.X','X.XX......XX.X','X.XXXXXXXXXX.X','X............X','XXXXXXXXXXXXXX','...XXXXXXXX...','...XX....XX...'],z:{3:'..XXXXXXXXXX..'}},
- GHOST:{a:['...XXXXXXXX...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','.XXXXX..XXXXX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XXX.XXXX.XXX.','.XX...XX...XX.'],
-  b:['...XXXXXXXX...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XXXXX..XXXXX.','..XXX....XXX..'],z:{3:'.XXXXXXXXXXXX.',6:'.XXXXXXXXXXXX.'}},
- CAT:{a:['.XX........XX.','.XXX......XXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX..','..XXXXXXXXXX..','..XXXXXXXXXXXX','..XX.XX.XX.XX.'],
-  b:['.XX........XX.','.XXX......XXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX.X','..XXXXXXXXXX.X','..XXXXXXXXXXXX','..XX.XX.XX.XX.'],z:{4:'.XXXXXXXXXXXX.'}},
- ALIEN:{a:['..XXXXXXXXXX..','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XX...XXXX...XX','XX....XX....XX','XXX...XX...XXX','.XXXXXXXXXXXX.','..XXXX..XXXX..','...XXXXXXXX...','.....XXXX.....','..XXXXXXXXXX..','..X.XX..XX.X..'],
-  b:['..XXXXXXXXXX..','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XX...XXXX...XX','XX....XX....XX','XXX...XX...XXX','.XXXXXXXXXXXX.','..XXXX..XXXX..','X..XXXXXXXX..X','XX...XXXX...XX','.XXXXXXXXXXXX.','....XX..XX....'],z:{3:'XXXXXXXXXXXXXX',4:'XXXXXXXXXXXXXX'}},
- INVADER:{a:['..X........X..','...X......X...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','XXX..XXXX..XXX','XXXXXXXXXXXXXX','X.XXXXXXXXXX.X','X.XXXXXXXXXX.X','X.XX......XX.X','...XXX..XXX...','..............'],
-  b:['..X........X..','X..X......X..X','X.XXXXXXXXXX.X','XXXXXXXXXXXXXX','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','..XXXXXXXXXX..','..XXXXXXXXXX..','..XX......XX..','.XX........XX.','XX..........XX'],z:{4:'.XXXXXXXXXXXX.'}},
- BLOB:{a:['....XXXXXX....','...XXXXXXXX...','..XXXXXXXXXX..','..XXXXXXXXXX..','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','.XXX......XXX.','.XXXX....XXXX.','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XXXXXXXXXXXXXX'],
-  b:['..............','..............','.....XXXX.....','...XXXXXXXX...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','XXX..XXXX..XXX','XXXXXXXXXXXXXX','XXXX......XXXX','XXXXXXXXXXXXXX','XXXXXXXXXXXXXX'],z:{4:'.XXXXXXXXXXXX.',7:'.XXXXXXXXXXXX.'}},
- BUNNY:{a:['..XXX....XXX..','..XXX....XXX..','..XXX....XXX..','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX..','...XXX..XXX...'],
-  b:['..XXX.........','..XXX...XXXXX.','..XXX....XXXXX','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX..','..XXX....XXX..'],z:{5:'.XXXXXXXXXXXX.'}},
- CASSETTE:{a:['..............','XXXXXXXXXXXXXX','X............X','X............X','XXXXXXXXXXXXXX','XX...XXXX...XX','XX.X.XXXX.X.XX','XX...XXXX...XX','XXXXXXXXXXXXXX','XXXX......XXXX','XXX.XXXXXX.XXX','..............'],
-  b:['..............','XXXXXXXXXXXXXX','X............X','X............X','XXXXXXXXXXXXXX','XX..XXXXX..XXX','XX...XXXX...XX','XXX..XXXXX..XX','XXXXXXXXXXXXXX','XXXX......XXXX','XXX.XXXXXX.XXX','..............'],z:{}}};
-const blank=()=>Array.from({length:BH},()=>Array(BW).fill(0));
-function mk(rows,dy){const g=blank(),h=rows.length,w=rows[0].length,x0=Math.floor((BW-w)/2),y0=Math.floor((BH-h)/2)+dy;rows.forEach((r,y)=>[...r].forEach((c,x)=>{const gx=x0+x,gy=y0+y;if(c==='X'&&gx>=0&&gx<BW&&gy>=0&&gy<BH)g[gy][gx]=1;}));return g;}
-function preset(n){const s=SPR[n],nap=s.a.map((r,i)=>s.z[i]||r),dot=(g,...ys)=>{ys.forEach(y=>{g[y][15]=1;});return g;};
- return {name:n,fps:3,play:[mk(s.a,0),mk(s.b,0)],pause:[dot(mk(nap,0),2),dot(mk(nap,0),0,1)]};}
-const PRES=['ROBOT','GHOST','CAT','ALIEN','INVADER','BLOB','BUNNY','CASSETTE'];
 const clone=o=>JSON.parse(JSON.stringify(o));
-let buddy=lsGet('rc_buddy',null)||preset('ROBOT');
+const MAXF=4;
+// a ready-made buddy that was saved unchanged follows its latest drawing; anything edited stays as it was drawn
+const fresh=b=>{if(!b||!SPR[b.name]||!b.play||!b.pause)return b;const p=preset(b.name),J=JSON.stringify,nap=J(p.pause[0]);
+ return J(b.play)===J(p.play)&&b.pause.every(g=>J(g.map(r=>[...r.slice(0,BW-1),0]))===nap)?{...p,fps:b.fps||3}:b;};
+let buddy=fresh(lsGet('rc_buddy',null))||preset(PRES[0]);
 const LAB={open:false,d:null,st:'play',fr:0,mir:true,paint:1};
 let bfr=0;
-function drawBuddy(cv,g){if(!cv)return;const x=cv.getContext('2d');x.clearRect(0,0,BW,BH);x.fillStyle=getComputedStyle($('#phone')).getPropertyValue('--lcd');for(let y=0;y<BH;y++)for(let i=0;i<BW;i++)if(g[y][i])x.fillRect(i,y,1,1);}
 (function loop(){if(!document.hidden){bfr++;const fr=(isPlaying?buddy.play:buddy.pause);drawBuddy($('#bot'),fr[bfr%fr.length]);
  if(LAB.open){const f=LAB.d[LAB.st];drawBuddy($('#lprev'),f[bfr%f.length]);}}setTimeout(loop,1000/(LAB.open?LAB.d.fps:buddy.fps));})();
 /* ---- buddy lab (builder) ---- */
@@ -172,7 +143,7 @@ function renderLab(){const d=LAB.d,fs=d[LAB.st],n=fs.length;
  <div class="keys fr"><button class="key ${LAB.mir?'on':''}" data-a="lmir"><i></i>Mirror</button><button class="key" data-a="lcopy"><i></i>Copy prev</button><button class="key" data-a="lclr"><i></i>Clear</button><button class="key" data-a="ldel"><i></i>Del frame</button></div>
  <div class="keys fr"><button class="key" data-a="lslow"><i></i>Slower</button><button class="key" data-a="lfast"><i></i>Faster</button></div>
  <div class="lab" style="margin-top:14px">START FROM</div>
- <div class="keys fr">${PRES.slice(0,4).map(k=>`<button class="key" data-a="lpre" data-n="${k}"><i></i>${k}</button>`).join('')}</div><div class="keys fr">${PRES.slice(4).map(k=>`<button class="key" data-a="lpre" data-n="${k}"><i></i>${k}</button>`).join('')}</div>
+ ${[[0,5],[5,9],[9,13]].map(([a,z])=>`<div class="keys fr">${PRES.slice(a,z).map(k=>`<button class="key" data-a="lpre" data-n="${k}"><i></i>${k}</button>`).join('')}</div>`).join('')}
  <div class="keys fr" style="margin-top:14px"><button class="key" data-a="lcancel"><i></i>Cancel</button><button class="key ac" data-a="lsave" style="flex:2"><i></i>Save to account</button></div>
  <div class="hint">your buddy is saved to your account and follows you to every device</div>`;
  drawGrid();bindGrid();}
@@ -360,7 +331,7 @@ function _stopMsKeepAlive(){if(_msKeepAliveTimer){clearInterval(_msKeepAliveTime
 
 /* ---------- per-account buddy (server-side, cached locally) ---------- */
 function saveBuddy(b){lsSet('rc_buddy',b);return fetch('/api/buddy',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.ok).catch(()=>false);}
-function loadBuddy(){fetch('/api/buddy').then(r=>r.ok?r.json():null).then(b=>{if(b&&b.play&&b.pause){buddy=b;lsSet('rc_buddy',b);}}).catch(()=>{});}
+function loadBuddy(){fetch('/api/buddy').then(r=>r.ok?r.json():null).then(b=>{if(b&&b.play&&b.pause){buddy=fresh(b);lsSet('rc_buddy',buddy);}}).catch(()=>{});}
 
 
 /* ---------- input ---------- */

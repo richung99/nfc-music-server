@@ -11,6 +11,7 @@ const TARGETS = [
   { src: 'flat-library.html',  out: path.join(__dirname, 'public', 'flat.html')       },
   { src: 'flat-player.html',   out: path.join(__dirname, 'public', 'flat-player.html') },
   { src: 'flat-upload.html',   out: path.join(__dirname, 'public', 'flat-upload.html') },
+  { src: 'login.html',         out: path.join(__dirname, 'public', 'login.html') },
   { src: 'flat-launch.html',   out: path.join(__dirname, 'public', 'flat-launch.html') },
 ];
 
@@ -54,31 +55,12 @@ function buildOne(srcFile, outputPath) {
   console.log(`[build] Built ${path.relative(__dirname, outputPath)} — ${lines} lines in ${ms}ms`);
 }
 
-// Static files with no INJECT placeholders — just copied through so they
-// still end up in public/ (which is gitignored as a build artifact) without
-// going through the template-injection logic above.
-const STATIC_COPIES = [
-  { src: 'login.html', out: path.join(__dirname, 'public', 'login.html') },
-];
-
-function copyOne(srcFile, outputPath) {
-  const srcPath = path.join(SRC_DIR, srcFile);
-  if (!fs.existsSync(srcPath)) {
-    console.warn(`[build] WARNING: src/${srcFile} not found — skipping copy`);
-    return;
-  }
-  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  fs.copyFileSync(srcPath, outputPath);
-  console.log(`[build] Copied ${path.relative(__dirname, outputPath)}`);
-}
-
 // Hand-made assets (service worker, manifest, icons, model, sounds) are tracked
 // in static/ and copied into public/ as-is.
 const STATIC_DIR = path.join(__dirname, 'static');
 
 function build() {
   TARGETS.forEach(({ src, out }) => buildOne(src, out));
-  STATIC_COPIES.forEach(({ src, out }) => copyOne(src, out));
   if (fs.existsSync(STATIC_DIR)) {
     fs.cpSync(STATIC_DIR, path.join(__dirname, 'public'), { recursive: true });
   }
