@@ -16,7 +16,7 @@ button:focus-visible,.input:focus-visible{outline:2px solid var(--ac);outline-of
 .bed{flex:none;display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:var(--u);gap:2px;background:#000;padding:2px;margin:var(--g) var(--m) max(16px,env(safe-area-inset-bottom));border-radius:7px;position:relative}
 .k{position:relative;min-width:0;border:0;padding:0;margin:0;border-radius:5px;background:var(--k1);color:var(--tx);font:500 10px/1.1 RCK;letter-spacing:0;text-align:left;overflow:hidden;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .k svg{position:absolute;left:8px;top:8px;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}.k .f{fill:currentColor;stroke:none}
-.k span{position:absolute;left:8px;right:2px;bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k span{position:absolute;left:8px;right:2px;bottom:6px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k.num b{position:absolute;left:8px;right:4px;top:8px;font:600 17px/1.1 RCK;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k.w2{grid-column:span 2}.k.w3{grid-column:span 3}.k.w4{grid-column:span 4}.k.w2 svg,.k.w3 svg,.k.w4 svg{width:24px;height:24px}
 .k.d{background:var(--k0);color:var(--kd)}.k.m{background:var(--k2)}.k.l{background:var(--k3);color:#0b0c0e}.k.a{background:var(--ac);color:#0b0c0e}
@@ -36,4 +36,4 @@ button:focus-visible,.input:focus-visible{outline:2px solid var(--ac);outline-of
 .input{margin:var(--g) var(--m) 0;width:calc(100% - 2*var(--m));height:44px;min-height:44px;flex:none;border:0;border-radius:5px;background:var(--k0);padding:0 16px;font:500 16px RCK;letter-spacing:0;text-transform:lowercase}
 .cov{border:0!important;border-radius:3px}
 .cov::before{font-family:RCK!important;font-weight:600!important;letter-spacing:0!important}
-@media(max-width:359px){.k.w2 svg,.k.w3 svg,.k.w4 svg{width:18px;height:18px}.k span{bottom:6px}.k svg,.k.num b,.k .sw6{top:7px}}
+@media(max-width:359px){.k.w2 svg,.k.w3 svg,.k.w4 svg{width:18px;height:18px}.k span{bottom:4px}.k svg,.k.num b,.k .sw6{top:7px}}
