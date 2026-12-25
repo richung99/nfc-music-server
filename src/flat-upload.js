@@ -11,9 +11,7 @@ const rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${n>>8&
 const S={pal:lsGet('rc_pal',0)};
 function applyPal(i){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone').style;
  st.setProperty('--bg',p.bg);st.setProperty('--pn',p.pn);st.setProperty('--ln',p.ln);st.setProperty('--tx',p.tx);st.setProperty('--dm',p.dm);st.setProperty('--ac',p.ac);st.setProperty('--acfg',p.fg);
- st.setProperty('--lcd',p.lcd);st.setProperty('--lcdbg',p.lb);st.setProperty('--sel',p.sel);st.setProperty('--gr',rgba(p.tx,.035));st.setProperty('--acg',rgba(p.ac,.55));st.setProperty('--acg2',rgba(p.ac,.3));
- document.querySelectorAll('.pals button').forEach((b,j)=>b.classList.toggle('on',j===i));}
-const palsHTML=()=>`<div class="pals">${PAL.map((p,i)=>`<button data-pal="${i}" aria-label="${p.n}" style="--p:${p.ac}" class="${i===S.pal?'on':''}"></button>`).join('')}</div>`;
+ st.setProperty('--lcd',p.lcd);st.setProperty('--lcdbg',p.lb);st.setProperty('--sel',p.sel);st.setProperty('--gr',rgba(p.tx,.035));st.setProperty('--acg',rgba(p.ac,.55));st.setProperty('--acg2',rgba(p.ac,.3));}
 
 const AUD=/\.(mp3|m4a|flac|wav|ogg|aac|opus)$/i;
 const NAMES=['AUDIO','COVER','INFO','SEND'];
@@ -40,12 +38,16 @@ function body(){
  return `<div class="sum">${cover?`<div class="cvw s"><img src="${coverUrl}" alt=""></div>`:`<div class="cvw s"></div>`}<div class="tx">${(F.t||'UNTITLED').toUpperCase()}<small>${(F.a||'NO ARTIST').toUpperCase()}</small><small>${[F.y,F.g].filter(Boolean).join(' \u00b7 ').toUpperCase()||'&nbsp;'}</small><small>${files.length} TRACKS</small></div></div><canvas class="bars2" id="bars" width="60" height="6"></canvas>`;}
 function head2(){if(phase==='done')return['DONE','SHELVED'];if(phase==='up')return prog>=1?['SAVING','SHELVING + AI TAGS']:['SEND',Math.round(prog*100)+'%'];
  return[['AUDIO','ADD TRACKS'],['COVER','ADD ART'],['INFO','NAME IT'],['SEND','CHECK + SEND']][step];}
+// bottom row: back, the step's own action, and the way forward; the white key is always the thing to do next
+function navKeys(){const act=step===0?['pick','add',files.length?'add more':'add files']:step===1?['cover','add',cover?'change':'pick image']:null,ready=step===0?files.length>0:step===1?!!cover:true,dis=x=>x?'':' disabled';
+ const fwd=step===3?keyCap('w4 l',reauth?'rep':'up',phase==='up'?'sending':reauth?'reconnect':'upload',`data-a="${reauth?'reauth':'send'}"`+dis(can(3)&&phase==='idle'))
+  :keyCap((act?'w2 ':'w4 ')+(ready?'l':'m'),'fw',step===1&&!cover?'skip':'next','data-a="next"'+dis(can(step)&&!need()));
+ return keyCap('w2 d','bk','back','data-a="prev"'+dis(step>0&&phase!=='up'))+(act?keyCap('w2 '+(ready?'m':'l'),act[1],act[2],`data-a="${act[0]}"`):'')+fwd;}
 function render(){const [h1,tt]=head2(),n=need();
- $('#app').innerHTML=`<div class="hd"><b data-a="back" style="cursor:pointer">&#9664; LIB</b><div class="r">${palsHTML()}</div></div>
+ $('#app').innerHTML=`<div class="hd"><b>retrochung</b><div class="r">new album</div></div>
  <div class="lcd big"><i class="sw"></i><div class="l1"><span>NEW ALBUM &middot; ${phase==='done'?'4':step+1}/4</span><span>${NAMES[phase==='done'?3:step]}</span></div><div class="tt">${tt}</div><div class="scr">${body()}</div><div class="l3">${errMsg||n||'&nbsp;'}</div></div>
- <div class="deck"><div class="steps">${NAMES.map((s,i)=>`<button class="sk ${i===step&&phase!=='done'?'on':''} ${(i<step||phase==='done')?'done':''}" data-a="go" data-s="${i}"><i></i><b>${i+1}</b>${s}</button>`).join('')}</div>
- ${phase==='done'?`<div class="act"><button class="key" data-a="again"><i></i>Add another</button><button class="key ac" data-a="back"><i></i>Open library</button></div>`:
- `<div class="nav3"><button class="key" data-a="prev" ${step===0||phase==='up'?'disabled':''}><i></i>Back</button>${step===0?`<button class="key" data-a="pick"><i></i>${files.length?'Add more':'Add files'}</button>`:step===1?`<button class="key" data-a="cover"><i></i>${cover?'Change':'Pick image'}</button>`:''}${step===3?`<button class="key ac" data-a="${reauth?'reauth':'send'}" ${can(3)&&phase==='idle'?'':'disabled'}><i></i>${phase==='up'?'Sending...':reauth?'Reconnect':'Upload'}</button>`:`<button class="key ${(step===0&&files.length)||step===2||(step===1&&cover)?'ac':''}" data-a="next" ${can(step)&&!n?'':'disabled'}><i></i>${step===1&&!cover?'Skip':'Next'}</button>`}</div>`}</div><div style="height:30px"></div>`;
+ <div class="bed">${keyCap('d','lib','library','data-a="back"')}${NAMES.map((n,i)=>{const cur=i===step&&phase!=='done';return keyNum(cur?'m on':i<step||phase==='done'?'':'d',i+1,n.toLowerCase(),`data-a="go" data-s="${i}"`);}).join('')}${keyCol()}
+ ${phase==='done'?keyCap('w3 m','add','add another','data-a="again"')+keyCap('w3 l','lib','open library','data-a="back"'):navKeys()}</div>`;
  drawBars();
  if(focusF){const el=document.querySelector(`[data-f=${focusF}]`);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}}
 function drawBars(){const c=$('#bars');if(!c)return;const x=c.getContext('2d'),st=getComputedStyle($('#phone')),lit=st.getPropertyValue('--lcd'),dm=st.getPropertyValue('--dm');x.clearRect(0,0,60,6);
@@ -67,8 +69,8 @@ function send(){phase='up';prog=0;errMsg='';render();
 document.addEventListener('input',e=>{const f=e.target.closest('[data-f]');if(!f)return;F[f.dataset.f]=f.value;focusF=f.dataset.f;errMsg='';const nx=document.querySelector('[data-a=next]');if(nx)nx.disabled=!can(2)||!F.t.trim();const l=$('.lcd.big .l3');if(l)l.innerHTML=(F.t.trim()?'':'ADD A TITLE TO CONTINUE')||'&nbsp;';});
 document.addEventListener('focusin',e=>{const f=e.target.closest('[data-f]');if(f){focusF=f.dataset.f;document.querySelectorAll('.row2').forEach(r=>r.classList.toggle('on',r.contains(f)));}});
 document.addEventListener('click',e=>{
- const pb=e.target.closest('.pals button');if(pb){applyPal(+pb.dataset.pal);render();return;}
  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;if(a!=='go'||true)focusF=null;
+ if(a==='pal'){applyPal((S.pal+1)%PAL.length);render();return;}
  if(a==='back'){location.href='/';return;}
  if(NEEDL&&(a==='pick'||a==='send')){location.href='/auth/google?back=/upload';return;}   // ask before any files are chosen, so none are lost
  if(a==='pick')$('#fi').click();else if(a==='cover')$('#fc').click();

@@ -16,7 +16,6 @@ const rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${n>>8&
 function applyPal(i,say){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone').style;
  st.setProperty('--bg',p.bg);st.setProperty('--pn',p.pn);st.setProperty('--ln',p.ln);st.setProperty('--tx',p.tx);st.setProperty('--dm',p.dm);st.setProperty('--ac',p.ac);st.setProperty('--acfg',p.fg);
  st.setProperty('--lcd',p.lcd);st.setProperty('--lcdbg',p.lb);st.setProperty('--sel',p.sel);st.setProperty('--gr',rgba(p.tx,.035));st.setProperty('--acg',rgba(p.ac,.55));st.setProperty('--acg2',rgba(p.ac,.3));
- document.querySelectorAll('.pals button').forEach((b,j)=>b.classList.toggle('on',j===i));
  ICON_CACHE={};PIXEL_CACHE={};for(const k in ICOURL)delete ICOURL[k];loadAll().then(()=>render(true));
  if(say)lcdMsg('PALETTE '+pad(i+1)+'/'+pad(PAL.length),p.n);}
 /* ---------- sound ---------- */
@@ -36,7 +35,6 @@ function getPixelatedIcon(key){if(PIXEL_CACHE[key])return PIXEL_CACHE[key];const
 function iconURL(sym){const key=SYMBOL_ICON[sym],pi=key&&getPixelatedIcon(key);if(!pi)return'';return ICOURL[sym]||(ICOURL[sym]=pi.toDataURL());}
 const iconImg=(sym,px)=>{const u=iconURL(sym);return u?`<img class="px" width="${px}" height="${px}" src="${u}" alt="">`:`<span style="display:inline-block;width:${px}px;height:${px}px"></span>`;};
 
-const palsHTML=()=>`<div class="pals">${PAL.map((p,i)=>`<button data-pal="${i}" aria-label="${p.n}" style="--p:${p.ac}" class="${i===S.pal?'on':''}"></button>`).join('')}</div>`;
 const mm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const MOODT={sunny:'carefree and genuinely happy. song of the summer energy.',rainy:'interior and quiet, nostalgic and wanting.',stormy:'massive and unsubtle. heavy, dramatic, demanding.',windy:'restless, brisk, evanescent. moving toward something.',snowy:'white and muffled, everything slowed down.',cloudy:'hazy and unhurried. not trying to get anywhere.'};
 const SETT={bedroom:"private. just for you, in the room where you're most yourself.",cafe:'semi-public, low stakes. present but not performing.',drive:'the road and the music are the same thing for a while.',travel:'displacement. your normal life is on pause.',gym:'physical, focused, a little aggressive.',work:'productive, but not losing your mind.'};
@@ -52,7 +50,6 @@ const audio=$('#audio');
 let album=null,currentTrack=0,isPlaying=false,pendingResume=false;
 let shuffleOn=false,shuffleQueue=[],shufflePos=0,loopMode=0;
 const P={vol:lsGet('rc_vol',8),open:-1,rate:{}};
-const REP=['OFF','ALL','ONE'];
 const ttl=()=>album.tracks[currentTrack];
 const curT=()=>audio.currentTime||0;
 const totT=()=>(audio.duration&&isFinite(audio.duration))?audio.duration:(album&&ttl().duration)||0;
@@ -87,27 +84,29 @@ function drawVol(){const w=$('#volw'),c=$('#vz');if(!w||!c)return;const PX=3,cs=
 setInterval(()=>{if(document.hidden||!isPlaying)return;vph+=.25;for(let i=0;i<40;i++)vlev[i]=Math.random();drawVol();},50);
 function setVol(v){P.vol=Math.max(0,Math.min(10,v));lsSet('rc_vol',P.vol);applyVol();drawVol();}
 
-/* ---------- skip icon ---------- */
-function skipIcon(d){const pt=a=>{const t=a*Math.PI/180;return [12+9*Math.sin(t),12-9*Math.cos(t)]},e=pt(330),sx=d,a0=pt(30),
-  tx=Math.cos(330*Math.PI/180),ty=Math.sin(330*Math.PI/180),tip=[e[0]+tx*4.2,e[1]+ty*4.2],n=[-ty,tx],b1=[e[0]-tx*.6+n[0]*3.4,e[1]-ty*.6+n[1]*3.4],b2=[e[0]-tx*.6-n[0]*3.4,e[1]-ty*.6-n[1]*3.4];
-  const px=(arr,ox)=>arr.map(([x,y])=>`<rect x="${ox+x*2}" y="${8+y*2}" width="2" height="2"/>`).join('');
-  const D1=[[1,0],[0,1],[1,1],[1,2],[1,3],[0,4],[1,4],[2,4]],D0=[[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[2,2],[0,3],[2,3],[0,4],[1,4],[2,4]];
-  return `<svg viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges"><g transform="${sx<0?'translate(24 0) scale(-1 1)':''}" fill="none" stroke="currentColor" stroke-width="2"><path d="M ${a0[0].toFixed(2)} ${a0[1].toFixed(2)} A 9 9 0 1 1 ${e[0].toFixed(2)} ${e[1].toFixed(2)}"/></g><g transform="${sx<0?'translate(24 0) scale(-1 1)':''}"><polygon stroke="none" points="${tip.join(',')} ${b1.join(',')} ${b2.join(',')}"/></g>${px(D1,6)}${px(D0,12)}</svg>`;}
+/* ---------- seek ruler: ticks are real time, numbers are minutes ---------- */
+function rulerSVG(tot){const W=358,X=t=>1+(tot?t/tot:0)*(W-2);if(!tot)return `<svg viewBox="0 0 ${W} 42"><path class="rd" d="M1 36H${W-1}"/></svg>`;
+ const minor=[5,10,15,30,60,120,300,600].find(s=>tot/s<=48)||1200,major=[60,120,300,600,1800,3600].find(s=>s>=minor*2&&tot/s<=9)||7200,mid=[major/4,major/2].find(s=>s>minor&&s%minor===0)||0;
+ let tk='',lb='';for(let t=0;t<=tot;t+=minor){const M=t%major===0,h=M?16:mid&&t%mid===0?10:6,x=X(t).toFixed(1);tk+=`M${x} ${36-h}V36`;if(M)lb+=`<text x="${t?Math.min(+x,W-1):0}" y="11" text-anchor="${!t?'start':x>W-8?'end':'middle'}">${t/60}</text>`;}
+ return `<svg viewBox="0 0 ${W} 42"><g class="rd"><path d="${tk}"/>${lb}</g><g class="rl" id="pbl"><path d="${tk}"/>${lb}</g><g class="rh" id="pbh"><path d="M0 16V41"/><path class="f" d="M-5 14H5L0 21z"/></g></svg>`;}
+function rulerSet(){const pb=$('#pb');if(!pb)return;const tot=totT(),k=String(Math.round(tot));if(pb.dataset.tot!==k){pb.dataset.tot=k;pb.innerHTML=rulerSVG(tot);}
+ const h=$('#pbh');if(!h)return;const x=1+Math.min(1,curT()/tot)*356;h.setAttribute('transform',`translate(${x.toFixed(1)} 0)`);$('#pbl').style.clipPath=`inset(0 ${(358-x).toFixed(1)}px 0 0)`;}
 
 /* ---------- render ---------- */
 function covHTML(){const a=album;
  if(a._gacha){const cs=(a._covers||[]).slice(0,4);return `<div class="cov mos" data-a="cov">${[0,1,2,3].map(i=>cs[i]?`<img src="${esc(cs[i])}" alt="" onerror="this.outerHTML='<i></i>'">`:'<i></i>').join('')}</div>`;}
  return `<div class="cov ${a.cover?'':'nocov'}" data-t="${esc(a.title)}" data-a="cov">${a.cover?`<img src="${location.origin}${esc(a.cover)}" alt="" onerror="this.parentNode.classList.add('nocov');this.remove()">`:''}</div>`;}
-function playerHTML(){const a=album,t=ttl(),n=a.tracks.length,tot=totT(),f=tot?Math.min(39,Math.round(curT()/tot*40)):0;
+function playerHTML(){const a=album,t=ttl(),n=a.tracks.length,tot=totT();
  const sub=a._gacha?[t.artist,t.albumTitle].filter(Boolean).join(' · '):(a.artist||'');
  const vib=a._gacha?`<span class="ic">${a.vibe.map(x=>iconImg(x,18)).join('')}</span>`:`<span>${esc(a.title).toUpperCase()}</span>`;
- const st=pendingResume?'TAP PLAY':isPlaying?'&#9654; PLAY':'&#10073;&#10073; PAUSE',tn=String(t.title||'');
- return `<div class="hd"><b data-a="back" style="cursor:pointer">&#9664; LIB</b><div class="r">${album._cardLink?`<button class="ctag ${cardMsg?'on':''}" data-a="card">${cardMsg||'CARD'}</button>`:''}${palsHTML()}</div></div>
+ const st=pendingResume?'TAP PLAY':isPlaying?'PLAYING':'PAUSED',tn=String(t.title||'');
+ return `<div class="hd"><b>retrochung</b><div class="r">${esc(a.title)}</div></div>
 <div class="pdisp">${covHTML()}<div class="lcd" id="lcd1"><i class="sw"></i><div class="l1"><span>TRK ${pad(currentTrack+1)}/${pad(n)}</span><span id="st">${st}</span></div><div class="tt ${tn.length>14?'sm':''}">${esc(tn).toUpperCase()}</div><div class="l3">${esc(sub).toUpperCase()}</div></div></div>
-<div class="lcd lc2" style="margin-top:10px"><div><div class="big"><span id="bt">${mm(curT())}</span><small id="btt">/${mm(tot)}</small></div><div class="l1">${vib}</div>${volHTML()}</div><div><canvas id="bot" width="16" height="12" data-a="lopen" aria-label="Edit your buddy"></canvas></div></div>
-<div class="seekrow"><button class="sk" data-a="m10" aria-label="Back 10 seconds">${skipIcon(-1)}</button><div class="dots" id="pb">${Array.from({length:40},(_,i)=>`<i class="${i<f?'f':i===f?'h':''}"></i>`).join('')}</div><button class="sk" data-a="p10" aria-label="Forward 10 seconds">${skipIcon(1)}</button></div>
-<div class="keys" style="margin-top:12px"><button class="key ${shuffleOn?'on':''}" data-a="shuf"><i></i>Shuf</button><button class="key" data-a="prev"><i></i>&#9664;&#9664;</button><button class="key ac" data-a="pp" style="flex:1.5"><i></i>${isPlaying?'&#10073;&#10073; Pause':'&#9654; Play'}</button><button class="key" data-a="next"><i></i>&#9654;&#9654;</button><button class="key ${loopMode?'on':''}" data-a="rep"><i></i>Rep ${REP[loopMode]}</button></div>
-<div id="tl"></div>`;}
+<div class="lcd lc2"><div><div class="big"><span id="bt">${mm(curT())}</span><small id="btt">/${mm(tot)}</small></div><div class="l1">${vib}</div>${volHTML()}</div><div><canvas id="bot" width="16" height="12" data-a="lopen" aria-label="Edit your buddy"></canvas></div></div>
+<div id="tl"></div>
+<div class="ruler" id="pb"></div>
+<div class="bed">${keyCap('d','lib','library','data-a="back"')}${keyNum('d','&minus;10','sec','data-a="m10" aria-label="Back 10 seconds"')}${keyNum('d','+10','sec','data-a="p10" aria-label="Forward 10 seconds"')}${keyCap('d','bud','buddy','data-a="lopen"')}${album._cardLink?keyCap('d '+(cardMsg?'on':''),'card',(cardMsg||'card').toLowerCase(),'data-a="card"'):keyBlank()}${keyCol()}
+${keyCap('m '+(shuffleOn?'on':''),'shuf','shuffle','data-a="shuf"')}${keyCap('m '+(loopMode?'on':''),'rep',['repeat','repeat all','repeat 1'][loopMode],'data-a="rep"')}${keyCap('m','prev','prev','data-a="prev"')}${keyCap('m','next','next','data-a="next"')}${isPlaying?keyCap('w2 l','pause','pause','data-a="pp"'):keyCap('w2 l','play','play','data-a="pp"')}</div>`;}
 
 /* ---------- ratings (Spin mixes) — same localStorage keys as before so the batch flush keeps working ---------- */
 function trackKeys(t){const parts=String(t.url).split('/'),albumId=parts[parts.length-2],file=parts[parts.length-1];return {albumId,file,key:`pending:${albumId}:${file}:${album.mood}:${album.setting}`};}
@@ -120,28 +119,37 @@ function tlHTML(){const a=album,isMix=!!a._gacha;return a.tracks.map((t,i)=>{con
   const row=(k,ic,lab,val,base,sel)=>`<div class="rr"><div class="rl"><div class="rn">${iconImg(ic,16)}<span>${lab} <b>${esc(val).toUpperCase()}</b></span></div></div><div class="pips">${[1,2,3,4,5].map(v=>`<button class="pip ${v===sel&&sel!==base?'on':v===base?'b':''}" data-a="rate" data-k="${k}" data-v="${v}">${v}</button>`).join('')}</div></div>`;
   h+=`<div class="ed">${row('m',mo,'MOOD',mo,q.bm,q.m)}${row('s',se,'SETTING',se,q.bs,q.s)}<div class="ef"><span class="pend2"></span><button class="eb" data-a="ereset">RESET</button><button class="eb ac" data-a="esave" ${nochg?'disabled':''}>${q.pend?'UPDATE':'SAVE'}</button></div></div>`;}
  return h;}).join('');}
-function render(keepScroll){if(!album)return;const tl=$('#tl'),sc=tl?tl.scrollTop:0;$('#phone').classList.toggle('playing',isPlaying);$('#phone').style.setProperty('--bpm','.6s');
- $('#app').innerHTML=playerHTML();$('#tl').innerHTML=tlHTML();if(keepScroll)$('#tl').scrollTop=sc;drawVol();{const fr=isPlaying?buddy.play:buddy.pause;drawBuddy($('#bot'),fr[bfr%fr.length]);}}
-function upd(){const tot=totT(),f=tot?Math.min(39,Math.round(curT()/tot*40)):0,pb=$('#pb');if(!pb)return;
- pb.querySelectorAll('i').forEach((e,i)=>e.className=i<f?'f':i===f?'h':'');const bt=$('#bt');if(bt)bt.textContent=mm(curT());const bb=$('#btt');if(bb)bb.textContent='/'+mm(tot);}
-function showError(msg){let e=$('#err');if(!e){e=document.createElement('div');e.id='err';e.className='st-err';$('#phone').appendChild(e);}e.innerHTML=`<b>ERROR</b><span>${esc(msg)}</span><button class="key" data-a="back" style="flex:none;width:160px">&#9664; Library</button>`;e.className='st-err on';}
+let dragging=false,dragLate=false; // a redraw replaces the ruler and volume bars, so it waits until the finger lifts
+function dragEnd(){dragging=false;if(dragLate){dragLate=false;render(true);}}
+function render(keepScroll){if(!album)return;if(dragging&&keepScroll){dragLate=true;return;}const tl=$('#tl'),sc=tl?tl.scrollTop:0;$('#phone').classList.toggle('playing',isPlaying);$('#phone').style.setProperty('--bpm','.6s');
+ $('#app').innerHTML=playerHTML();$('#tl').innerHTML=tlHTML();if(keepScroll)$('#tl').scrollTop=sc;drawVol();rulerSet();{const fr=isPlaying?buddy.play:buddy.pause;drawBuddy($('#bot'),fr[bfr%fr.length]);}}
+function upd(){if(!$('#pb'))return;rulerSet();const bt=$('#bt');if(bt)bt.textContent=mm(curT());const bb=$('#btt');if(bb)bb.textContent='/'+mm(totT());}
+function showError(msg){let e=$('#err');if(!e){e=document.createElement('div');e.id='err';e.className='st-err';$('#phone').appendChild(e);}e.innerHTML=`<b>ERROR</b><span>${esc(msg)}</span>${keyCap('l','lib','library','data-a="back"')}`;e.className='st-err on';}
 
 /* ---- buddy (per-account animated pixel pet) ---- */
 const BW=16,BH=12,MAXF=4;
+// 14 x 12, drawn solid so they read at a glance: a/b are the two dance poses, z replaces rows of a while paused
 const SPR={
- ROBOT:['..XXXXXXXX..','.X........X.','X..XX..XX..X','X..XX..XX..X','X..........X','X.XXXXXXXX.X','.X........X.','..XXXXXXXX..'],
- GHOST:['..XXXXXX..','.X......X.','X..X..X..X','X..X..X..X','X........X','X........X','X........X','X.X.XX.X.X','XX.XXXX.XX'],
- CAT:['.X........X.','XXX......XXX','X.XXXXXXXX.X','X..........X','X..XX..XX..X','X..XX..XX..X','X....XX....X','.X........X.','..XXXXXXXX..'],
- ALIEN:['..XXXXXXX..','.X.......X.','X.XXX.XXX.X','X.XXX.XXX.X','X.........X','.X.......X.','..X.....X..','...XXXXX...','..X.....X..']};
-const EXTRA={
- INVADER:{play:[['..X.....X..','...X...X...','..XXXXXXX..','.XX.XXX.XX.','XXXXXXXXXXX','X.XXXXXXX.X','X.X.....X.X','...XX.XX...'],['..X.....X..','X..X...X..X','X.XXXXXXX.X','XXX.XXX.XXX','XXXXXXXXXXX','.XXXXXXXXX.','..X.....X..','.X.......X.']]},
- BLOB:{play:[['....XXXX....','..XX....XX..','.X........X.','X..X....X..X','X..........X','.XXXXXXXXXX.'],['............','....XXXX....','.XXX....XXX.','X..X....X..X','X..........X','XXXXXXXXXXXX']]},
- BUNNY:{play:[['.X.....X.','X.X...X.X','X.X...X.X','X.XXXXX.X','.X.....X.','X..X.X..X','X.......X','X...X...X','.X.....X.','..XXXXX..'],['.X.....X.','X.X...X.X','X.X...X.X','X.XXXXX.X','.X.....X.','X.......X','X..X.X..X','X...X...X','.X.....X.','..XXXXX..']]},
- CASSETTE:{play:[cas(0),cas(1)]}};
-function cas(f){const r=['XXXXXXXXXXXXXX','X............X','X.XXX....XXX.X','X.X.X....X.X.X','X.XXX....XXX.X','X............X','X..XXXXXXXX..X','X..X......X..X','XXXXXXXXXXXXXX'].map(x=>[...x]);if(f){r[3][3]='X';r[3][10]='X';}return r.map(x=>x.join(''));}
+ ROBOT:{a:['......XX......','..XXXXXXXXXX..','..XXXXXXXXXX..','..X..XXXX..X..','..X..XXXX..X..','..XXXXXXXXXX..','..XX......XX..','..XXXXXXXXXX..','..............','XXXXXXXXXXXXXX','X..XXXXXXXX..X','X..XX....XX..X'],
+  b:['......XX......','..XXXXXXXXXX..','..XXXXXXXXXX..','..X..XXXX..X..','X.X..XXXX..X.X','X.XXXXXXXXXX.X','X.XX......XX.X','X.XXXXXXXXXX.X','X............X','XXXXXXXXXXXXXX','...XXXXXXXX...','...XX....XX...'],z:{3:'..XXXXXXXXXX..'}},
+ GHOST:{a:['...XXXXXXXX...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','.XXXXX..XXXXX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XXX.XXXX.XXX.','.XX...XX...XX.'],
+  b:['...XXXXXXXX...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XXXXX..XXXXX.','..XXX....XXX..'],z:{3:'.XXXXXXXXXXXX.',6:'.XXXXXXXXXXXX.'}},
+ CAT:{a:['.XX........XX.','.XXX......XXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX..','..XXXXXXXXXX..','..XXXXXXXXXXXX','..XX.XX.XX.XX.'],
+  b:['.XX........XX.','.XXX......XXX.','.XXXXXXXXXXXX.','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX.X','..XXXXXXXXXX.X','..XXXXXXXXXXXX','..XX.XX.XX.XX.'],z:{4:'.XXXXXXXXXXXX.'}},
+ ALIEN:{a:['..XXXXXXXXXX..','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XX...XXXX...XX','XX....XX....XX','XXX...XX...XXX','.XXXXXXXXXXXX.','..XXXX..XXXX..','...XXXXXXXX...','.....XXXX.....','..XXXXXXXXXX..','..X.XX..XX.X..'],
+  b:['..XXXXXXXXXX..','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XX...XXXX...XX','XX....XX....XX','XXX...XX...XXX','.XXXXXXXXXXXX.','..XXXX..XXXX..','X..XXXXXXXX..X','XX...XXXX...XX','.XXXXXXXXXXXX.','....XX..XX....'],z:{3:'XXXXXXXXXXXXXX',4:'XXXXXXXXXXXXXX'}},
+ INVADER:{a:['..X........X..','...X......X...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','XXX..XXXX..XXX','XXXXXXXXXXXXXX','X.XXXXXXXXXX.X','X.XXXXXXXXXX.X','X.XX......XX.X','...XXX..XXX...','..............'],
+  b:['..X........X..','X..X......X..X','X.XXXXXXXXXX.X','XXXXXXXXXXXXXX','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','..XXXXXXXXXX..','..XXXXXXXXXX..','..XX......XX..','.XX........XX.','XX..........XX'],z:{4:'.XXXXXXXXXXXX.'}},
+ BLOB:{a:['....XXXXXX....','...XXXXXXXX...','..XXXXXXXXXX..','..XXXXXXXXXX..','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXXXXXXXXX.','.XXX......XXX.','.XXXX....XXXX.','.XXXXXXXXXXXX.','XXXXXXXXXXXXXX','XXXXXXXXXXXXXX'],
+  b:['..............','..............','.....XXXX.....','...XXXXXXXX...','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','XXX..XXXX..XXX','XXXXXXXXXXXXXX','XXXX......XXXX','XXXXXXXXXXXXXX','XXXXXXXXXXXXXX'],z:{4:'.XXXXXXXXXXXX.',7:'.XXXXXXXXXXXX.'}},
+ BUNNY:{a:['..XXX....XXX..','..XXX....XXX..','..XXX....XXX..','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX..','...XXX..XXX...'],
+  b:['..XXX.........','..XXX...XXXXX.','..XXX....XXXXX','..XXXXXXXXXX..','.XXXXXXXXXXXX.','.XX..XXXX..XX.','.XX..XXXX..XX.','.XXXXX..XXXXX.','.XXXXXXXXXXXX.','.XXXX.XX.XXXX.','..XXXXXXXXXX..','..XXX....XXX..'],z:{5:'.XXXXXXXXXXXX.'}},
+ CASSETTE:{a:['..............','XXXXXXXXXXXXXX','X............X','X............X','XXXXXXXXXXXXXX','XX...XXXX...XX','XX.X.XXXX.X.XX','XX...XXXX...XX','XXXXXXXXXXXXXX','XXXX......XXXX','XXX.XXXXXX.XXX','..............'],
+  b:['..............','XXXXXXXXXXXXXX','X............X','X............X','XXXXXXXXXXXXXX','XX..XXXXX..XXX','XX...XXXX...XX','XXX..XXXXX..XX','XXXXXXXXXXXXXX','XXXX......XXXX','XXX.XXXXXX.XXX','..............'],z:{}}};
 const blank=()=>Array.from({length:BH},()=>Array(BW).fill(0));
 function mk(rows,dy){const g=blank(),h=rows.length,w=rows[0].length,x0=Math.floor((BW-w)/2),y0=Math.floor((BH-h)/2)+dy;rows.forEach((r,y)=>[...r].forEach((c,x)=>{const gx=x0+x,gy=y0+y;if(c==='X'&&gx>=0&&gx<BW&&gy>=0&&gy<BH)g[gy][gx]=1;}));return g;}
-function preset(n){if(EXTRA[n]){const e=EXTRA[n],z2=g=>{g[1][13]=1;g[0][14]=1;g[0][13]=1;return g;};return {name:n,fps:3,play:e.play.map(r=>mk(r,0)),pause:[z2(mk(e.play[0],1)),mk(e.play[0],1)]};}const s=SPR[n],z=g=>{g[1][13]=1;g[0][14]=1;g[0][13]=1;return g;};return {name:n,fps:3,play:[mk(s,0),mk(s,-1)],pause:[z(mk(s,1)),mk(s,1)]};}
+function preset(n){const s=SPR[n],nap=s.a.map((r,i)=>s.z[i]||r),dot=(g,...ys)=>{ys.forEach(y=>{g[y][15]=1;});return g;};
+ return {name:n,fps:3,play:[mk(s.a,0),mk(s.b,0)],pause:[dot(mk(nap,0),2),dot(mk(nap,0),0,1)]};}
 const PRES=['ROBOT','GHOST','CAT','ALIEN','INVADER','BLOB','BUNNY','CASSETTE'];
 const clone=o=>JSON.parse(JSON.stringify(o));
 let buddy=lsGet('rc_buddy',null)||preset('ROBOT');
@@ -154,7 +162,7 @@ function drawBuddy(cv,g){if(!cv)return;const x=cv.getContext('2d');x.clearRect(0
 function openLab(){LAB.d=clone(buddy);LAB.st='play';LAB.fr=0;LAB.open=true;let el=$('#lab');if(!el){el=document.createElement('div');el.id='lab';$('#phone').appendChild(el);}el.className='on';renderLab();}
 function closeLab(){LAB.open=false;$('#lab').className='';}
 function renderLab(){const d=LAB.d,fs=d[LAB.st],n=fs.length;
- $('#lab').innerHTML=`<div class="hd"><b>BUDDY LAB</b><button class="x" data-a="lclose" aria-label="Close">X</button></div>
+ $('#lab').innerHTML=`<div class="hd"><b>buddy</b><button class="x" data-a="lclose" aria-label="Close">close</button></div>
  <div class="lcd lp"><i class="sw"></i><canvas id="lprev" width="16" height="12"></canvas><div><div class="l1"><span>PREVIEW</span></div><div class="tt" style="font-size:26px">${d.name.toUpperCase()}</div><div class="l3">${LAB.st.toUpperCase()} &middot; ${n} FR &middot; ${d.fps} FPS</div></div></div>
  <div class="lab" style="margin-top:12px">ANIMATION</div>
  <div class="keys" style="margin-top:5px"><button class="key ${LAB.st==='play'?'on':''}" data-a="lst" data-s="play"><i></i>Playing</button><button class="key ${LAB.st==='pause'?'on':''}" data-a="lst" data-s="pause"><i></i>Paused</button></div>
@@ -357,17 +365,17 @@ function loadBuddy(){fetch('/api/buddy').then(r=>r.ok?r.json():null).then(b=>{if
 
 /* ---------- input ---------- */
 document.addEventListener('pointerdown',e=>{
- const vw=e.target.closest('#volw');if(vw&&!IOS){vw.setPointerCapture(e.pointerId);
+ const vw=e.target.closest('#volw');if(vw&&!IOS){vw.setPointerCapture(e.pointerId);dragging=true;
   const set=ev=>{const r=vw.getBoundingClientRect();const v=Math.max(0,Math.min(10,Math.round((ev.clientX-r.left-6)/(r.width-12)*10)));if(v!==P.vol)setVol(v);};set(e);
-  const up=()=>{vw.removeEventListener('pointermove',set);vw.removeEventListener('pointerup',up);vw.removeEventListener('pointercancel',up);};vw.addEventListener('pointermove',set);vw.addEventListener('pointerup',up);vw.addEventListener('pointercancel',up);return;}
- const pb=e.target.closest('#pb');if(pb){pb.setPointerCapture(e.pointerId);
+  const up=()=>{vw.removeEventListener('pointermove',set);vw.removeEventListener('pointerup',up);vw.removeEventListener('pointercancel',up);dragEnd();};vw.addEventListener('pointermove',set);vw.addEventListener('pointerup',up);vw.addEventListener('pointercancel',up);return;}
+ const pb=e.target.closest('#pb');if(pb){pb.setPointerCapture(e.pointerId);dragging=true;
   const seek=ev=>{if(!audio.duration)return;const r=pb.getBoundingClientRect();audio.currentTime=Math.max(0,Math.min(audio.duration-.5,(ev.clientX-r.left)/r.width*audio.duration));upd();};seek(e);
-  const up=()=>{pb.removeEventListener('pointermove',seek);pb.removeEventListener('pointerup',up);pb.removeEventListener('pointercancel',up);};pb.addEventListener('pointermove',seek);pb.addEventListener('pointerup',up);pb.addEventListener('pointercancel',up);}});
+  const up=()=>{pb.removeEventListener('pointermove',seek);pb.removeEventListener('pointerup',up);pb.removeEventListener('pointercancel',up);dragEnd();};pb.addEventListener('pointermove',seek);pb.addEventListener('pointerup',up);pb.addEventListener('pointercancel',up);}});
 const rerenderTL=()=>{const tl=$('#tl'),sc=tl.scrollTop;tl.innerHTML=tlHTML();tl.scrollTop=sc;};
 document.addEventListener('click',e=>{
- const pb=e.target.closest('.pals button');if(pb){applyPal(+pb.dataset.pal,true);return;}
- const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='lopen'){tick(1300,.03);openLab();return;}if(a[0]==='l'&&LAB.open){tick(1300,.03);labAct(a,b);return;}
+ if(a==='pal'){tick(1300,.03);applyPal((S.pal+1)%PAL.length,true);return;}
  if(a==='back'){location.href='/';return;}
  if(a==='card'){writeCard();return;}
  if(!album)return;
@@ -388,7 +396,7 @@ document.addEventListener('click',e=>{
 
 /* ---------- album card: write this album's link onto an NFC card (Android), or copy it ---------- */
 let cardMsg='',cardT=null;
-function cardSay(t,hold){cardMsg=t;const b=document.querySelector('[data-a="card"]');if(b){b.textContent=t||'CARD';b.classList.toggle('on',!!t);}
+function cardSay(t,hold){cardMsg=t;const b=document.querySelector('[data-a="card"]');if(b){b.querySelector('span').textContent=(t||'card').toLowerCase();b.classList.toggle('on',!!t);}
  clearTimeout(cardT);if(!hold)cardT=setTimeout(()=>cardSay(''),2200);}
 async function writeCard(){const link=album&&album._cardLink;if(!link||cardMsg)return;
  if('NDEFReader' in window){cardSay('TAP CARD',true);

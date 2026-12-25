@@ -18,7 +18,6 @@ const rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${n>>8&
 function applyPal(i,say){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone').style;
  st.setProperty('--bg',p.bg);st.setProperty('--pn',p.pn);st.setProperty('--ln',p.ln);st.setProperty('--tx',p.tx);st.setProperty('--dm',p.dm);st.setProperty('--ac',p.ac);st.setProperty('--acfg',p.fg);
  st.setProperty('--lcd',p.lcd);st.setProperty('--lcdbg',p.lb);st.setProperty('--sel',p.sel);st.setProperty('--gr',rgba(p.tx,.035));st.setProperty('--acg',rgba(p.ac,.55));st.setProperty('--acg2',rgba(p.ac,.3));
- document.querySelectorAll('.pals button').forEach((b,j)=>b.classList.toggle('on',j===i));
  ICON_CACHE={};PIXEL_CACHE={};for(const k in ICOURL)delete ICOURL[k];loadAll().then(()=>{if(!S.busy&&$('#cyl'))buildDrum();});
  if(say&&!S.busy)lcdMsg('PALETTE '+pad(i+1)+'/'+pad(PAL.length),p.n);}
 /* ---------- sound ---------- */
@@ -48,7 +47,6 @@ const matchQ=a=>!S.q||(a.t+' '+a.a+' '+(a.g||'')).toLowerCase().includes(S.q.toL
 const list=()=>S.gi===MIXI?mixList().filter(matchQ):S.gi===FAVI?AL.filter(a=>S.favs.has(a.id)).filter(matchQ):AL.filter(a=>(S.gi===0||a.g===GEN[S.gi])&&matchQ(a));
 const gcount=i=>i===0?AL.length:AL.filter(a=>a.g===GEN[i]).length;
 /* ---------- chrome ---------- */
-const palsHTML=()=>`<div class="pals">${PAL.map((p,i)=>`<button data-pal="${i}" aria-label="${p.n}" style="--p:${p.ac}" class="${i===S.pal?'on':''}"></button>`).join('')}</div>`;
 let AIK={available:false,set:false};
 /* ---------- activity log (feeds the year-end wrapped; see listening.js) ---------- */
 const ACT_SESS=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
@@ -59,15 +57,15 @@ let DISC={enabled:false,list:[],at:null,refreshing:false,needsDrive:false};const
 const discSeen=()=>{try{return localStorage.getItem('rc_disc_seen')||'';}catch(e){return '';}};
 const discNew=()=>DISC.enabled&&DISC.list.length&&DISC.at&&DISC.at!==discSeen();
 async function loadDisc(){try{const r=await fetch('/api/discoveries');if(!r.ok)return;const d=await r.json();DISC={enabled:!!d.enabled,list:d.discoveries||[],at:d.generatedAt,refreshing:!!d.refreshing,needsDrive:!!d.needsDrive};}catch(e){return;}
- const b=document.querySelector('.dsk');if(b){b.hidden=!DISC.enabled;b.classList.toggle('on',!!discNew());}
+ swapKey('.dsk',discKey());
  if(DISC.refreshing&&!DISC.list.length)setTimeout(()=>{loadDisc().then(()=>{if($('#spin').classList.contains('on')&&$('#spin .dsc'))discCard();});},9000);}
 function discStop(){DA.pause();DI=-1;}
 function discCard(){const L=DISC.list;
- const body=L.length?L.map((d,i)=>`<div class="dc ${i===DI?'on':''}"><div class="cov dcv ${d.albumCover?'im':''}">${d.albumCover?`<img src="${esc(d.albumCover)}" alt="" loading="lazy">`:''}</div><div class="dci"><b>${esc(d.artist).toUpperCase()}</b><span>${esc(d.track)}</span><em>${esc(d.album||'')}${d.similarTo?` &middot; LIKE ${esc(d.similarTo).toUpperCase()}`:''}</em><div class="dpb"><i id="dpb${i}"></i></div></div><button class="key dcp" data-a="dplay" data-i="${i}"><i></i>${i===DI?'STOP':'PLAY'}</button></div>`).join('')
+ const body=L.length?L.map((d,i)=>`<div class="dc ${i===DI?'on':''}"><div class="cov dcv ${d.albumCover?'im':''}">${d.albumCover?`<img src="${esc(d.albumCover)}" alt="" loading="lazy">`:''}</div><div class="dci"><b>${esc(d.artist).toUpperCase()}</b><span>${esc(d.track)}</span><em>${esc(d.album||'')}${d.similarTo?` &middot; LIKE ${esc(d.similarTo).toUpperCase()}`:''}</em><div class="dpb"><i id="dpb${i}"></i></div></div>${keyCap(i===DI?'on':'',i===DI?'stop':'play',i===DI?'stop':'play',`data-a="dplay" data-i="${i}"`)}</div>`).join('')
   :`<div class="lcd"><i class="sw"></i><div class="tt">${DISC.needsDrive?'NO DRIVE':DISC.refreshing?'DIGGING':'NOTHING YET'}</div><div class="l3">${DISC.needsDrive?'<span data-a="link" style="cursor:pointer">TAP TO CONNECT DRIVE</span>':DISC.refreshing?'CHECK BACK IN A MINUTE':'NEXT DROP 9AM / 9PM'}</div></div>`;
- $('#spin').innerHTML=`<div class="sp-card dsc"><div class="sp-top"><b>DISCOVER</b><span class="sil">${L.length} NEW</span><button class="x" data-a="spclose" aria-label="Close">X</button></div><div class="dcl">${body}</div></div>`;}
-function openDisc(){const sp=$('#spin');sp.style.setProperty('--hh',$('.hd').offsetHeight+'px');sp.className='on';discCard();
- if(DISC.at){try{localStorage.setItem('rc_disc_seen',DISC.at);}catch(e){}}const b=document.querySelector('.dsk');if(b)b.classList.remove('on');act('discovery-open');loadDisc().then(()=>{if($('#spin .dsc'))discCard();});}
+ $('#spin').innerHTML=`<div class="sp-card dsc"><div class="sp-top"><b>discover</b><span class="sil">${L.length} new</span><button class="x" data-a="spclose" aria-label="Close">X</button></div><div class="dcl">${body}</div></div>`;}
+function openDisc(){const sp=$('#spin');sp.className='on';discCard();
+ if(DISC.at){try{localStorage.setItem('rc_disc_seen',DISC.at);}catch(e){}}swapKey('.dsk',discKey());act('discovery-open');loadDisc().then(()=>{if($('#spin .dsc'))discCard();});}
 async function discPlay(i){const d=DISC.list[i];if(!d)return;if(DI===i){discStop();discCard();return;}
  DI=i;discCard();act('discovery-preview',d.artist+' - '+d.track);
  const go=url=>{DA.src=url;DA.play().catch(()=>{});};
@@ -76,16 +74,18 @@ async function discPlay(i){const d=DISC.list[i];if(!d)return;if(DI===i){discStop
   discStop();discCard();};
  DA.ontimeupdate=()=>{const el=document.getElementById('dpb'+i);if(el&&DA.duration)el.style.width=(DA.currentTime/DA.duration*100)+'%';};
  DA.onended=()=>{discStop();discCard();};go(d.previewUrl);}
-function libHTML(){return `<div class="hd"><b>RETROCHUNG</b><div class="r"><button class="aik dsk ${discNew()?'on':''}" data-a="disc" aria-label="Discover" ${DISC.enabled?'':'hidden'}><i></i>NEW</button>${AIK.available?`<button class="aik ${AIK.set?'on':''}" data-a="ai" aria-label="AI naming"><i></i>AI</button>`:''}${palsHTML()}</div></div><div class="lcd" id="lcd"></div>
-<div class="lab" style="margin-top:12px;display:flex;justify-content:space-between"><span>LIBRARY</span><span class="sil">hold genre &middot; slide &middot; release</span></div>
-<div class="keys" id="gk" style="margin-top:5px"><button class="key" id="gkey" style="touch-action:none;font-size:10px"><i></i><span id="gtx">ALL &#9662;</span></button><button class="key" data-g="${MIXI}" style="font-size:10px"><i></i>MIXES</button><button class="key" data-g="${FAVI}" style="font-size:10px"><i></i>FAVS</button></div>
-<input class="input" id="q" placeholder="SEARCH_" value="${esc(S.q)}" autocomplete="off" autocapitalize="off" spellcheck="false">
-<div id="drumw"><div class="brk"></div><div id="drum"><div id="cyl"></div></div></div>
-<div class="acts"><button class="key" id="bShuf"><i></i>Shuffle</button><button class="key ac" id="bSpin"><i></i>Spin</button><button class="key" id="bPlay"><i></i>Play &#9654;</button></div>`;}
+const discKey=()=>DISC.enabled?keyCap('d dsk '+(discNew()?'on':''),'neu','new','data-a="disc" aria-label="Discover new artists"'):'<div class="k off dsk"></div>';
+const aiKey=()=>AIK.available?keyCap('d aik '+(AIK.set?'set':''),'ai','ai','data-a="ai" aria-label="AI naming"'):'<div class="k off aik"></div>';
+const swapKey=(sel,html)=>{const b=document.querySelector(sel);if(b)b.outerHTML=html;};
+function libHTML(){return `<div class="hd"><b>retrochung</b><div class="r" id="cnt"></div></div><div class="lcd" id="lcd"></div>
+<input class="input" id="q" placeholder="search" value="${esc(S.q)}" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div id="drumw"><div id="drum"><div id="cyl"></div></div></div>
+<div class="bed" id="gk"><button class="k num w2" id="gkey" style="touch-action:none"><b id="gtx">all</b><span>hold for genre</span></button>${keyCap('','mix','mixes',`data-g="${MIXI}"`)}${keyCap('','fav','favs',`data-g="${FAVI}"`)}${discKey()}${aiKey()}
+${keyCap('m','shuf','shuffle','id="bShuf"')}${keyCap('a','spin','spin','id="bSpin"')}${keyCap('d','add','add','data-a="upload" aria-label="Add an album"')}${keyCol()}${keyCap('w2 l','play','play','id="bPlay"')}</div>`;}
 const cov=a=>`<div class="cov ${a.cover?'im':''}" data-t="${esc(a.t)}" style="--c1:${a.c[0]};--c2:${a.c[1]}">${a.cover?`<img src="${esc(a.cover)}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('im');this.remove()">`:''}</div>`;
 /* ---------- LCD ---------- */
 let L=[],rot=0,anim=0,lastSel=-1,idleT=Date.now();
-const STEP=22,R=176,PITCH=R*Math.sin(STEP*Math.PI/180);
+const STEP=22,R=214,PITCH=R*Math.sin(STEP*Math.PI/180);
 const curAl=()=>L.length?L[md(Math.round(rot),L.length)]:null;
 function lcdSet(l1a,l1b,tt,l3,star){const el=$('#lcd');if(!el)return;
  el.innerHTML='<i class="sw"></i>'+(star==null?'':`<button class="star ${star?'on':''}" data-a="star" aria-label="Favorite">${star?'&#9733;':'&#9734;'}</button>`)+`<div class="l1"><span>${l1a}</span><span>${l1b}</span></div><div class="tt ${tt.length>20?'sm':''}">${tt}</div><div class="l3">${l3}</div>`;}
@@ -101,13 +101,13 @@ function setRot(r,force){rot=r;const n=L.length;if(!n){lcd(null);return;}const s
  if(s!==lastSel||force){const moved=lastSel!==-1&&!force;lastSel=s;if(moved){tick();idleT=Date.now();}if(!S.busy)lcd(curAl());}}
 function animTo(to,dur,ease=t=>1-Math.pow(1-t,3)){cancelAnimationFrame(anim);return new Promise(res=>{const from=rot,t0=performance.now();const f=now=>{const p=Math.min(1,(now-t0)/dur);setRot(from+(to-from)*ease(p));if(p<1)anim=requestAnimationFrame(f);else{setRot(to);res();}};anim=requestAnimationFrame(f);});}
 /* ---------- genre key + hold-slide-release pad ---------- */
-function setGLabel(i){if(i==null)i=S.gi;const k=$('#gkey');if(!k)return;const g=i<MIXI&&i!==undefined&&GEN[i]!=='MIXES'&&GEN[i]!=='FAVS';k.classList.toggle('on',i<MIXI);$('#gtx').innerHTML=(i<MIXI?GEN[i]:'ALL')+' &#9662;';}
+function setGLabel(i){if(i==null)i=S.gi;const k=$('#gkey');if(!k)return;const g=i<MIXI&&i!==undefined&&GEN[i]!=='MIXES'&&GEN[i]!=='FAVS';k.classList.toggle('on',i<MIXI);$('#gtx').textContent=(i<MIXI?GEN[i]:'ALL').toLowerCase();}
 function setGenre(i){S.gi=i;rot=0;document.querySelectorAll('#gk [data-g]').forEach(k=>k.classList.toggle('on',+k.dataset.g===i));setGLabel();buildDrum();}
 const GP={open:false,hv:-1,t:null};
-function gpLcd(){const i=GP.hv,l=$('#gpl');if(!l)return;l.innerHTML=i<0?`<div class="l1"><span>GENRE</span><span>SLIDE</span></div><div class="tt" style="font-size:22px">${esc(S.gi<MIXI?GEN[S.gi]:'ALL')}</div><div class="l3">RELEASE ON A KEY TO SELECT</div>`:`<div class="l1"><span>${pad(i+1)} / ${pad(MIXI)}</span><span>${gcount(i)} ALBUM${gcount(i)===1?'':'S'}</span></div><div class="tt" style="font-size:22px">${esc(GEN[i])}</div><div class="l3">RELEASE TO SELECT</div>`;}
+function gpLcd(){const i=GP.hv,l=$('#gpl');if(!l)return;l.innerHTML=i<0?`<div class="l1"><span>GENRE</span><span>SLIDE</span></div><div class="tt" style="font-size:22px">${esc(S.gi<MIXI?GEN[S.gi]:'ALL')}</div><div class="l3">RELEASE OUTSIDE TO CANCEL</div>`:`<div class="l1"><span>${pad(i+1)} / ${pad(MIXI)}</span><span>${gcount(i)} ALBUM${gcount(i)===1?'':'S'}</span></div><div class="tt" style="font-size:22px">${esc(GEN[i])}</div><div class="l3">RELEASE TO SELECT</div>`;}
 function gpOpen(){if(S.busy||GP.open||MIXI<2)return;let el=$('#gpad');if(!el){el=document.createElement('div');el.id='gpad';$('#phone').appendChild(el);}
- el.style.setProperty('--hh',$('.hd').offsetHeight+'px');GP.open=true;GP.hv=-1;const n=MIXI;
- el.innerHTML=`<div class="gp-c"><div class="lcd" id="gpl"></div><div class="gp-grid ${n>24?'dense':''}">${GEN.slice(0,MIXI).map((g,i)=>`<button class="key ${S.gi===i?'on':''}" data-p="${i}"><i></i>${esc(g)}<small>${gcount(i)}</small></button>`).join('')}</div><div class="sil" style="text-align:center;margin-top:8px">RELEASE OUTSIDE TO CANCEL</div></div>`;
+ el.style.setProperty('--bb',($('#phone').getBoundingClientRect().bottom-$('#gk').getBoundingClientRect().top)+'px');GP.open=true;GP.hv=-1;const n=MIXI;
+ el.innerHTML=`<div class="gp-c"><div class="lcd" id="gpl"></div><div class="gp-grid ${n>24?'dense':''}">${GEN.slice(0,MIXI).map((g,i)=>`<button class="key ${S.gi===i?'on':''}" data-p="${i}"><i></i>${esc(g)}<small>${gcount(i)}</small></button>`).join('')}</div></div>`;
  el.className='on';gpLcd();tick(900,.05,.03);}
 function gpHover(i){if(i===GP.hv)return;GP.hv=i;document.querySelectorAll('#gpad [data-p]').forEach(k=>k.classList.toggle('hv',+k.dataset.p===i));gpLcd();if(i>=0)tick(1100+i*45,.012,.012);}
 function gpClose(sel){const el=$('#gpad');if(el)el.className='';GP.open=false;GP.hv=-1;if(sel>=0){tick(1500,.08,.04);setGenre(sel);}}
@@ -158,11 +158,11 @@ class IDrum{constructor(el,symbols){this.el=el;this.n=symbols.length;this.rot=0;
 const SPC={drums:[],busy:false,pl:null,pulled:false};
 const spl=(a,b,t,c,star)=>{const l=$('#spl');if(l)l.innerHTML=`<i class="sw"></i>${star==null?'':`<button class="star ${star?'on':''}" data-a="sstar" aria-label="Save">${star?'&#9733;':'&#9734;'}</button>`}<div class="l1"><span>${a}</span><span>${b}</span></div><div class="tt" style="font-size:${t.length>16?20:24}px">${t}</div><div class="l3">${c}</div>`;};
 function statusLine(){if(!batch)return['OFFLINE','CANNOT REACH SERVER'];if(batch.isGenerating)return['CURATING','NEW BATCH IN PROGRESS'];if(pullsLeft()>0)return['READY',`${pullsLeft()} / ${batch.playlists.length} PULLS LEFT`];const cd=cooldownMs();return['NO PULLS',cd>0?'NEXT BATCH IN '+fmtCd(cd):'WAITING FOR NEW BATCH'];}
-async function openSpin(){const sp=$('#spin');sp.style.setProperty('--hh',$('.hd').offsetHeight+'px');sp.className='on';SPC.pl=null;SPC.pulled=false;
- sp.innerHTML=`<div class="sp-card"><div class="sp-top"><b>SPIN</b><span class="sil">3 MINI DRUMS</span><button class="x" data-a="spclose" aria-label="Close">X</button></div>
+async function openSpin(){const sp=$('#spin');sp.className='on';SPC.pl=null;SPC.pulled=false;
+ sp.innerHTML=`<div class="sp-card"><div class="sp-top"><b>spin</b><span class="sil">three mini drums</span><button class="x" data-a="spclose" aria-label="Close">X</button></div>
  <div class="idrums">${REELS.map((r,i)=>`<div class="idc"><div class="rl2">${r.name}</div><div class="idr"><div class="icyl" id="id${i}"></div></div></div>`).join('')}</div>
  <div class="lcd" id="spl"></div>
- <div class="sp-b"><button class="key" data-a="spclose"><i></i>Close</button><button class="key ac dis" id="spb" data-a="spgo"><i></i>Spin</button><button class="key dis" id="spp" data-a="sppl"><i></i>&#9654; Play</button></div></div>`;
+ <div class="bed">${keyCap('w2 d','x','close','data-a="spclose"')}${keyCap('w2 a dis','spin','spin','id="spb" data-a="spgo"')}${keyCap('w2 l dis','play','play','id="spp" data-a="sppl"')}</div></div>`;
  spl('SPIN','LOADING','...','CHECKING BATCH');await loadAll();SPC.drums=REELS.map((r,i)=>new IDrum($('#id'+i),r.symbols));
  await fetchBatch();if(!$('#spl'))return;const st=statusLine();spl('SPIN',st[0],st[1].split(' ')[0]==='NEXT'?'COOLDOWN':st[0]==='READY'?'PRESS SPIN':st[0],st[1]);if(batch&&!batch.isGenerating&&pullsLeft()>0)$('#spb').classList.remove('dis');}
 async function doSpin(){if(SPC.busy||!batch||batch.isGenerating||!pullsLeft()||!SPC.drums.length)return;const choices=avail();if(!choices.length)return;act('spin');
@@ -182,20 +182,20 @@ const AIPV=[{k:'gemini',n:'GEMINI',f:'BEST PICK',u:'AISTUDIO.GOOGLE.COM/APIKEY',
  {k:'anthropic',n:'CLAUDE',f:'PAID',u:'CONSOLE.ANTHROPIC.COM/SETTINGS/KEYS',h:'https://console.anthropic.com/settings/keys',t:'BEST QUALITY · PAID',p:'sk-ant-...'}];
 let AIP=0;
 function aiCard(msg){const on=AIK.set,p=AIPV[AIP],live=on&&AIK.provider===p.k;
- $('#spin').innerHTML=`<div class="sp-card"><div class="sp-top"><b>AI</b><span class="sil">YOUR OWN KEY</span><button class="x" data-a="spclose" aria-label="Close">X</button></div>
+ $('#spin').innerHTML=`<div class="sp-card"><div class="sp-top"><b>ai</b><span class="sil">your own key</span><button class="x" data-a="spclose" aria-label="Close">X</button></div>
  <div class="lcd"><i class="sw"></i><div class="l1"><span>AI · ${p.n}</span><span>${on?esc(AIK.name||''):'NO KEY'}</span></div><div class="tt">${msg?esc(msg[0]):live?'ON':'OFF'}</div><div class="tg"><span>TAGS</span><span>NAMES</span></div><div class="l3">${msg?esc(msg[1]):live?'KEY ....'+esc(AIK.last4||''):on?'USING '+esc(AIK.name||'')+' · PICK TO SWITCH':esc(p.t)}</div></div>
  <div class="prov">${AIPV.map((x,i)=>`<button class="sk ${i===AIP?'on':''} ${on&&AIK.provider===x.k?'live':''}" data-a="aiprov" data-i="${i}"><i></i><b>${x.n}</b><em class="${x.k==='anthropic'?'pd':''}">${x.f}</em></button>`).join('')}</div>
  <input id="aik" class="aiin" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${p.p}">
  <a class="ailink" href="${p.h}" target="_blank" rel="noopener noreferrer"><span>GET A ${p.k==='anthropic'?'':'FREE '}KEY</span><b>${p.u} &#8599;</b></a>
- <div class="sp-b"><button class="key" data-a="spclose"><i></i>Close</button>${on?'<button class="key" data-a="airm"><i></i>Remove</button>':''}<button class="key ac" data-a="aisave"><i></i>Save</button></div></div>`;}
-function openAI(){const sp=$('#spin');sp.style.setProperty('--hh',$('.hd').offsetHeight+'px');sp.className='on';if(AIK.set){const i=AIPV.findIndex(x=>x.k===AIK.provider);if(i>=0)AIP=i;}aiCard();}
+ <div class="bed">${keyCap('w2 d','x','close','data-a="spclose"')}${on?keyCap('w2 m','bk','remove','data-a="airm"'):''}${keyCap((on?'w2':'w4')+' l','ok','save','data-a="aisave"')}</div></div>`;}
+function openAI(){const sp=$('#spin');sp.className='on';if(AIK.set){const i=AIPV.findIndex(x=>x.k===AIK.provider);if(i>=0)AIP=i;}aiCard();}
 async function aiSave(){const el=$('#aik');const key=el&&el.value.trim();if(!key){aiCard(['NO KEY','PASTE A KEY BELOW']);return;}
  aiCard(['CHECKING','...']);
  try{const r=await fetch('/api/ai-key',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:AIPV[AIP].k,key})});const d=await r.json();
   if(!r.ok){aiCard(['FAILED',d.error||'TRY AGAIN']);return;}
-  AIK=d;aiCard(['KEY OK','TAGS + NAMES ON']);document.querySelector('.aik')&&document.querySelector('.aik').classList.add('on');if(!document.querySelector('.aik'))$('#app').innerHTML=libHTML();}
+  AIK=d;aiCard(['KEY OK','TAGS + NAMES ON']);swapKey('#gk .aik',aiKey());}
  catch(e){aiCard(['FAILED','NO CONNECTION']);}}
-async function aiRemove(){try{const r=await fetch('/api/ai-key',{method:'DELETE'});if(r.ok){AIK={available:true,set:false};const b=document.querySelector('.aik');if(b)b.classList.remove('on');aiCard(['REMOVED','']);}}catch(e){}}
+async function aiRemove(){try{const r=await fetch('/api/ai-key',{method:'DELETE'});if(r.ok){AIK={available:true,set:false};swapKey('#gk .aik',aiKey());aiCard(['REMOVED','']);}}catch(e){}}
 /* ---------- events ---------- */
 function bindLib(){
  $('#gk').onclick=e=>{const b=e.target.closest('[data-g]');if(!b||S.busy)return;tick(1200);setGenre(+b.dataset.g);};
@@ -212,9 +212,8 @@ function bindLib(){
  w.onwheel=e=>{if(S.busy||!L.length)return;e.preventDefault();animTo(Math.round(rot)+Math.sign(e.deltaY),240);};
 }
 document.addEventListener('click',e=>{
- const pb=e.target.closest('.pals button');if(pb){applyPal(+pb.dataset.pal,true);return;}
- const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
- if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='link')goLink();else if(k==='disc')openDisc();else if(k==='dplay')discPlay(+a.dataset.i);else if(k==='aiprov'){AIP=+a.dataset.i;aiCard();}else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();});
+  const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
+ if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='link')goLink();else if(k==='pal')applyPal((S.pal+1)%PAL.length,true);else if(k==='upload'){if(NEEDL)goLink();else go('/upload');}else if(k==='disc')openDisc();else if(k==='dplay')discPlay(+a.dataset.i);else if(k==='aiprov'){AIP=+a.dataset.i;aiCard();}else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();});
 document.addEventListener('click',e=>{if(e.target.id==='spin')closeSpin();});
 const QUIPS=['PLEASE STAND BY','DRUM RPM: ENOUGH','NO SHUFFLING WAS HARMED','PRESS ANY KEY. NOT THAT ONE.','NOW WITH 40% MORE KNOB','SERIOUSLY GOOD MUSIC ONLY'];
 setInterval(()=>{if(document.hidden||S.busy||GP.open||Date.now()-idleT<8000||!$('#lcd'))return;const a=curAl(),l3=$('#lcd .l3');if(l3&&a&&!a.mix){l3.textContent=QUIPS[Math.floor(Math.random()*QUIPS.length)];setTimeout(()=>{if(l3.isConnected)l3.textContent=a.a.toUpperCase();},2600);}idleT=Date.now();},3000);
@@ -224,7 +223,7 @@ let NEEDL=false;const goLink=()=>{location.href='/auth/google?back='+encodeURICo
 async function checkLink(){try{const m=await(await fetch('/api/me')).json();NEEDL=!!(m.multiTenant&&m.email&&!m.driveLinked);}catch(e){}if(!NEEDL)return false;
  const no=/[?&]drive=no\b/.test(location.search);if(no)history.replaceState(null,'','/');
  lcdSet('RC-01','NO DRIVE',no?'NOT CONNECTED':'NO ALBUMS',no?'TICK THE GOOGLE DRIVE BOX':'YOUR MUSIC LIVES IN YOUR DRIVE');
- if(!$('#drumw .lnk'))$('#drumw').insertAdjacentHTML('beforeend','<button class="key ac lnk" data-a="link"><i></i>Connect Google Drive</button>');return true;}
+ if(!$('#drumw .lnk'))$('#drumw').insertAdjacentHTML('beforeend',keyCap('l lnk','lib','connect google drive','data-a="link"'));return true;}
 async function init(){
  $('#app').innerHTML=libHTML();applyPal(S.pal);
  try{const r=await fetch('/api/ai-key');if(r.ok)AIK=await r.json();}catch(e){}
@@ -236,6 +235,7 @@ async function init(){
  GEN=['ALL',...gs,'MIXES','FAVS'];MIXI=GEN.length-2;FAVI=GEN.length-1;
  $('#app').innerHTML=libHTML();bindLib();applyPal(S.pal);
  await Promise.all([loadAll(),fetchSaved(),fetchBatch()]);
+ $('#cnt').textContent=AL.length+(AL.length===1?' album':' albums');
  setGenre(0);
  if(bad)lcdSet('RC-01','ERROR','CANNOT LOAD',esc(bad));
  else if(!AL.length&&!await checkLink()){lcdSet('RC-01','EMPTY','NO ALBUMS','<a href="/upload" style="color:inherit">+ ADD ALBUM</a>');}
