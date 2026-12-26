@@ -11,8 +11,8 @@
 #gpad{top:0;bottom:0;padding:16px var(--m) calc(var(--bb,140px) + 10px);background:#000000d0;align-items:flex-end}
 .gp-c{display:flex;flex-direction:column;max-height:100%}.gp-c .lcd{margin:0 0 var(--g);flex:none;min-height:88px}
 .gp-grid{grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;background:#000;border:0;border-radius:7px;box-shadow:none;min-height:0}
-.gp-grid .key{display:block;position:relative;min-height:0;height:54px;padding:8px;font:500 13px/1.1 RCK;letter-spacing:0;text-align:left;overflow:hidden;text-overflow:ellipsis}
-.gp-grid.dense{grid-template-columns:repeat(4,1fr)}.gp-grid.dense .key{height:44px;padding:6px 8px;font-size:11px}
+.gp-grid .key{display:block;position:relative;min-height:0;height:54px;padding:8px 8px 22px;font:500 13px/1.1 RCK;letter-spacing:0;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.gp-grid.dense{grid-template-columns:repeat(4,1fr)}.gp-grid.dense .key{height:44px;padding:6px 8px 20px;font-size:11px}
 .gp-grid .key small{position:absolute;left:8px;bottom:7px;font:500 10px RCK;letter-spacing:0;color:var(--kd)}
 .gp-grid .key.hv,.gp-grid .key.hv small{color:#0b0c0e}.gp-grid .key.hv{box-shadow:none}
 /* panels: spin, discover, ai */

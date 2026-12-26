@@ -95,18 +95,30 @@ function animTo(to,dur,ease=t=>1-Math.pow(1-t,3)){cancelAnimationFrame(anim);ret
 /* ---------- genre key + hold-slide-release pad ---------- */
 function setGLabel(i){if(i==null)i=S.gi;const k=$('#gkey');if(!k)return;const g=i<MIXI&&i!==undefined&&GEN[i]!=='MIXES'&&GEN[i]!=='FAVS';k.classList.toggle('on',i<MIXI);$('#gtx').textContent=(i<MIXI?GEN[i]:'ALL').toLowerCase();}
 function setGenre(i){S.gi=i;rot=0;document.querySelectorAll('#gk [data-g]').forEach(k=>k.classList.toggle('on',+k.dataset.g===i));setGLabel();buildDrum();}
-const GP={open:false,hv:-1,t:null};
-function gpLcd(){const i=GP.hv,l=$('#gpl');if(!l)return;l.innerHTML=i<0?`<div class="l1"><span>GENRE</span><span>SLIDE</span></div><div class="tt" style="font-size:22px">${esc(S.gi<MIXI?GEN[S.gi]:'ALL')}</div><div class="l3">RELEASE OUTSIDE TO CANCEL</div>`:`<div class="l1"><span>${pad(i+1)} / ${pad(MIXI)}</span><span>${gcount(i)} ALBUM${gcount(i)===1?'':'S'}</span></div><div class="tt" style="font-size:22px">${esc(GEN[i])}</div><div class="l3">RELEASE TO SELECT</div>`;}
-function gpOpen(){if(S.busy||GP.open||MIXI<2)return;let el=$('#gpad');if(!el){el=document.createElement('div');el.id='gpad';$('#phone').appendChild(el);}
- el.style.setProperty('--bb',($('#phone').getBoundingClientRect().bottom-$('#gk').getBoundingClientRect().top)+'px');GP.open=true;GP.hv=-1;const n=MIXI;
+// Two ways in, so no press is ever wasted: hold and slide to a genre, or let go without sliding and the list stays open for a tap.
+// A quick tap goes back to all albums, or opens the list when all albums are showing already. id is the finger being followed.
+const GP={open:false,hv:-1,t:null,id:null,slid:false,want:false};let READY=false;
+const gpHelp=()=>GP.id==null?'TAP A GENRE':'SLIDE OR LET GO';
+function gpLcd(){const i=GP.hv,l=$('#gpl');if(!l)return;l.innerHTML=i<0?`<div class="l1"><span>GENRE</span><span>PICK ONE</span></div><div class="tt" style="font-size:22px">${esc(S.gi<MIXI?GEN[S.gi]:'ALL')}</div><div class="l3">${GP.slid?'LET GO TO CANCEL':gpHelp()}</div>`:`<div class="l1"><span>${pad(i+1)} / ${pad(MIXI)}</span><span>${gcount(i)} ALBUM${gcount(i)===1?'':'S'}</span></div><div class="tt" style="font-size:22px">${esc(GEN[i])}</div><div class="l3">LET GO TO SELECT</div>`;}
+function gpOpen(){if(!READY){GP.want=true;lcdSet('RC-01','GENRE','LOADING','ONE MOMENT');return;}if(S.busy||GP.open||MIXI<2)return;let el=$('#gpad');if(!el){el=document.createElement('div');el.id='gpad';$('#phone').appendChild(el);}
+ el.style.setProperty('--bb',($('#phone').getBoundingClientRect().bottom-$('#gk').getBoundingClientRect().top)+'px');GP.open=true;GP.hv=-1;GP.slid=false;const n=MIXI;
  el.innerHTML=`<div class="gp-c"><div class="lcd" id="gpl"></div><div class="gp-grid ${n>24?'dense':''}">${GEN.slice(0,MIXI).map((g,i)=>`<button class="key ${S.gi===i?'on':''}" data-p="${i}"><i></i>${esc(g)}<small>${gcount(i)}</small></button>`).join('')}</div></div>`;
  el.className='on';gpLcd();tick(900,.05,.03);}
-function gpHover(i){if(i===GP.hv)return;GP.hv=i;document.querySelectorAll('#gpad [data-p]').forEach(k=>k.classList.toggle('hv',+k.dataset.p===i));gpLcd();if(i>=0)tick(1100+i*45,.012,.012);}
-function gpClose(sel){const el=$('#gpad');if(el)el.className='';GP.open=false;GP.hv=-1;if(sel>=0){tick(1500,.08,.04);setGenre(sel);}}
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#gkey')||S.busy||GP.open)return;GP.t=setTimeout(()=>{GP.t=null;gpOpen();},220);});
-document.addEventListener('pointermove',e=>{if(!GP.open)return;const el=document.elementFromPoint(e.clientX,e.clientY),g=el&&el.closest('#gpad [data-p]');gpHover(g?+g.dataset.p:-1);});
-document.addEventListener('pointerup',e=>{if(GP.t){clearTimeout(GP.t);GP.t=null;if(e.target.closest('#gkey')&&!S.busy){tick(1200);setGenre(0);}return;}if(GP.open){gpClose(GP.hv);}});
-document.addEventListener('pointercancel',()=>{if(GP.t){clearTimeout(GP.t);GP.t=null;}if(GP.open)gpClose(-1);});
+function gpHover(i){if(i===GP.hv)return;if(i>=0)GP.slid=true;GP.hv=i;document.querySelectorAll('#gpad [data-p]').forEach(k=>k.classList.toggle('hv',+k.dataset.p===i));gpLcd();if(i>=0)tick(1100+i*45,.012,.012);}
+function gpClose(sel){const el=$('#gpad');if(el)el.className='';GP.open=false;GP.hv=-1;GP.id=null;if(sel>=0){tick(1500,.08,.04);setGenre(sel);}}
+const gpAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY),g=el&&el.closest('#gpad [data-p]');return g?+g.dataset.p:-1;};
+const gpStay=()=>{GP.id=null;GP.slid=false;gpHover(-1);gpLcd();};// left open, waiting for a tap
+document.addEventListener('pointerdown',e=>{if(e.button>0||(GP.id!=null&&!e.isPrimary))return;// a new first finger takes over if the last one was never reported as lifted
+ if(GP.open){GP.id=e.pointerId;GP.slid=true;gpHover(gpAt(e));gpLcd();return;}
+ if(!e.target.closest('#gkey')||S.busy)return;GP.id=e.pointerId;clearTimeout(GP.t);GP.t=setTimeout(()=>{GP.t=null;gpOpen();},220);});
+document.addEventListener('pointermove',e=>{if(GP.open&&(e.pointerId===GP.id||(GP.id==null&&e.pointerType==='mouse')))gpHover(gpAt(e));});
+document.addEventListener('pointerup',e=>{if(e.pointerId!==GP.id)return;GP.id=null;
+ if(GP.t){clearTimeout(GP.t);GP.t=null;if(S.busy)return;if(READY&&S.gi!==0){tick(1200);setGenre(0);}else gpOpen();return;}
+ if(!GP.open)return;if(GP.hv>=0||GP.slid)gpClose(GP.hv);else gpStay();});
+document.addEventListener('pointercancel',e=>{if(e.pointerId!==GP.id)return;GP.id=null;if(GP.t){clearTimeout(GP.t);GP.t=null;}if(GP.open)gpStay();});
+// the phone's own long-press, scroll and edge-swipe gestures would take the finger away, and its late click would land on whatever is under the list
+document.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('#gkey,#gpad')&&e.cancelable)e.preventDefault();},{passive:false});
+document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#gk,#gpad'))e.preventDefault();});
 /* ---------- play / favorites / saving ---------- */
 const go=u=>{if(window.__RC_NAV)window.__RC_NAV(u);else location.href=u;};
 function playMix(p){if(!p||!p.tracks||!p.tracks.length)return false;act('mix-play',p.name||p.id);try{sessionStorage.setItem('gachaPlaylist',JSON.stringify(p));}catch(e){if(!window.__RC_NAV)return false;}go(location.origin+'/play/gacha?skip=1');return true;}
@@ -228,7 +240,7 @@ async function init(){
  $('#app').innerHTML=libHTML();bindLib();applyPal(S.pal);
  await Promise.all([loadAll(),fetchSaved(),fetchBatch()]);
  $('#cnt').textContent=AL.length+(AL.length===1?' album':' albums');
- setGenre(0);
+ READY=true;setGenre(0);if(GP.want){GP.want=false;gpOpen();}
  if(bad)lcdSet('RC-01','ERROR','CANNOT LOAD',esc(bad));
  else if(!AL.length&&!await checkLink()){lcdSet('RC-01','EMPTY','NO ALBUMS','<a href="/upload" style="color:inherit">+ ADD ALBUM</a>');}
 }
