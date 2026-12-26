@@ -4,10 +4,9 @@
 // Google OAuth flow:
 //   - Login:   we verify the returned ID token and use its `sub` as a stable
 //              Google user id.
-//   - Invites: the OAuth consent screen stays in "Testing" publishing status
-//              with an explicit test-user allowlist in Google Cloud Console —
-//              only those accounts can complete sign-in at all. Nothing to
-//              enforce on our end.
+//   - Guests:  ALLOWED_EMAILS (see auth.js) says who may use this server. The
+//              OAuth app itself can then be published: while it is in "Testing",
+//              Google expires every Drive link after seven days.
 //   - Drive:   we request the drive scope up front, so a successful login
 //              also grants Drive access (read the library, write uploads) —
 //              no separate "connect your Drive" step.
@@ -70,6 +69,11 @@ async function handleCallback(code) {
     audience: process.env.GOOGLE_CLIENT_ID,
   });
   const payload = ticket.getPayload();
+  // turned away before anything is stored
+  if (payload.email_verified === false || !auth.isAllowed(payload.email)) {
+    client.revokeToken?.(tokens.refresh_token || tokens.access_token)?.catch?.(() => {});
+    throw Object.assign(new Error('not on the guest list'), { notInvited: true, email: payload.email });
+  }
 
   const user = auth.findOrCreateGoogleUser({
     googleId: payload.sub,

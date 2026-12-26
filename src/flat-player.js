@@ -59,18 +59,21 @@ function applyVol(){if(IOS)return;if(MG){audio.volume=1;MG.gain.value=volCurve(P
 function connectViz(){if(!ANALYSE||AN)return;
  try{VAC=VAC||new(window.AudioContext||window.webkitAudioContext)();}catch(e){ANALYSE=false;return;}
  VAC.resume().then(()=>{if(VAC.state!=='running'||AN)return;
-  const src=VAC.createMediaElementSource(audio);AN=VAC.createAnalyser();AN.fftSize=2048;AN.smoothingTimeConstant=.5;MG=VAC.createGain();
+  const src=VAC.createMediaElementSource(audio);AN=VAC.createAnalyser();AN.fftSize=2048;AN.smoothingTimeConstant=.6;AN.minDecibels=-90;AN.maxDecibels=-8;MG=VAC.createGain();
   src.connect(AN);AN.connect(MG);MG.connect(VAC.destination);FD=new Uint8Array(AN.frequencyBinCount);applyVol();dbg('analyser connected');}).catch(()=>{});}
 addEventListener('pointerdown',connectViz,{capture:true});addEventListener('keydown',connectViz,{capture:true});
-function bandVals(nb){if(!AN||!VAC||VAC.state!=='running')return null;AN.getByteFrequencyData(FD);const out=new Array(nb);let prev=4;
- for(let k=0;k<nb;k++){const e=Math.max(prev+1,Math.round(Math.pow(600,(k+1)/nb)));let m=0;for(let b=prev;b<e&&b<FD.length;b++)if(FD[b]>m)m=FD[b];prev=e;
-  out[k]=Math.max(0,Math.min(1,(m-80)/160*(1+.9*k/nb)));}return out;}
+// one height per bar, 0..1. Finished songs are loud everywhere, so a plain meter is a solid block: each bar is judged against
+// the bars around it instead, which keeps the shape of the music, and the whole row stays around half height with room for peaks
+function bandVals(nb){if(!AN||!VAC||VAC.state!=='running')return null;AN.getByteFrequencyData(FD);const v=[];let prev=2;
+ for(let k=0;k<nb;k++){const e=Math.max(prev+1,Math.round(2*Math.pow(330,(k+1)/nb)));let m=0,n=0;for(let b=prev;b<e&&b<FD.length;b++){m+=FD[b];n++;}prev=e;v.push(n?m/n/255:0);}
+ const loud=Math.min(1,v.reduce((a,b)=>a+b,0)/nb*1.7);
+ return v.map((a,k)=>{let m=0,n=0;for(let q=Math.max(0,k-5);q<=Math.min(nb-1,k+5);q++){m+=v[q];n++;}return a<.02?0:Math.max(.05,Math.min(.92,loud*(.42+(a-m/n)*(4.2+6*k/nb))));});}
 function volHTML(){return `<div class="vw vin ${IOS?'off':''}" id="volw"><canvas id="vz"></canvas></div>`;}
 function drawVol(){const w=$('#volw'),c=$('#vz');if(!w||!c)return;const PX=3,cs=getComputedStyle(w),pw=w.clientWidth,ph=w.clientHeight;
  const W=Math.max(8,Math.floor(pw/PX)),H=Math.max(4,Math.floor(ph/PX));if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
  const x=c.getContext('2d'),st=getComputedStyle($('#phone')),lit=st.getPropertyValue('--lcd'),dm=st.getPropertyValue('--dm'),f=IOS?1:P.vol/10,nb=Math.floor(W/2),bv=isPlaying?bandVals(nb):null;x.clearRect(0,0,W,H);
  for(let i=0;i<nb;i++){const u=(i+.5)/nb,on=(IOS||P.vol>0)&&u<=f+.001;
-  let a=bv?bv[i]:(isPlaying?(.35+.65*(.5+.5*Math.sin(vph*1.3+i*.55))*(.4+.6*vlev[i%40])):.3);if(bv&&a<.04)a=.04;
+  let a=bv?bv[i]:(isPlaying?(.1+.62*Math.pow(.5+.5*Math.sin(vph*(.5+(i*7%11)*.07)+i*2.4),1.6)*(.7+.3*vlev[i%40])):.3);if(bv&&a<.04)a=.04;
   const hh=on?Math.max(1,Math.round(a*H)):1;x.fillStyle=on?lit:dm;x.globalAlpha=on?1:.45;x.fillRect(i*2,H-hh,1,hh);}
  x.globalAlpha=1;}
 setInterval(()=>{if(document.hidden||!isPlaying)return;vph+=.25;for(let i=0;i<40;i++)vlev[i]=Math.random();drawVol();},50);

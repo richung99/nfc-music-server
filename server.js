@@ -43,6 +43,7 @@ app.use(session({
   },
 }));
 app.use(auth.attachUser);
+if (MULTI_TENANT && !auth.guestListOn()) console.warn('ALLOWED_EMAILS is not set: anyone Google lets through can sign in.');
 
 // Resolve the music directory for the current request: per-user under
 // multi-tenant mode, the single shared folder otherwise.
@@ -108,7 +109,7 @@ app.use((req, res, next) => {
 });
 
 // ─── Auth routes — Sign in with Google ────────────────────────────────────────
-// Login, invite-gating (via Google's Testing-mode test-user allowlist), and
+// Login, the guest list (ALLOWED_EMAILS), and
 // Drive authorization all happen in this one redirect round trip.
 app.get('/auth/google', (req, res) => {
   if (!MULTI_TENANT) return res.status(404).send('Not available in single-household mode.');
@@ -131,6 +132,7 @@ app.get('/auth/google/callback', async (req, res) => {
   try {
     const user = await googleAuth.handleCallback(code);
     req.session.userId = user.id;
+    auth.remember(res, auth.findUserById(user.id));
     // only ever a path on this site (never //host or a full URL)
     const back = typeof req.session.returnTo === 'string' && /^\/(?!\/)/.test(req.session.returnTo) ? req.session.returnTo : '/';
     delete req.session.returnTo;
@@ -138,11 +140,12 @@ app.get('/auth/google/callback', async (req, res) => {
     res.redirect(back === '/' && !linked ? '/?drive=no' : back);
   } catch (e) {
     console.error('[auth] Google callback failed:', e.message);
-    res.redirect(`/login.html?error=${encodeURIComponent('Sign-in failed. If you are not on the test-user allowlist, Google will not let you sign in.')}`);
+    res.redirect('/login.html?error=' + (e.notInvited ? 'not_invited' : 'failed'));
   }
 });
 
 app.post('/api/logout', (req, res) => {
+  auth.forget(res);
   req.session.destroy(() => res.json({ ok: true }));
 });
 

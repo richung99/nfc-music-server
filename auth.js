@@ -76,12 +76,62 @@ function findUserByGoogleId(googleId) {
   return loadUsers().find(u => u.googleId === googleId) || null;
 }
 
+// ─── Guest list ───────────────────────────────────────────────────────────────
+// ALLOWED_EMAILS (comma or space separated) decides who may use this server. It is
+// checked at sign-in and again on every request, so taking someone off the list
+// locks them out as soon as the server restarts with the new value.
+// Left empty, anyone Google lets through can sign in: only safe while the OAuth
+// app is still in "Testing" with its own list of test users.
+const cleanEmail = e => {
+  const [name, host] = String(e || '').trim().toLowerCase().split('@');
+  if (!host) return '';
+  // Gmail ignores dots and anything after a plus
+  return /^(gmail|googlemail)\.com$/.test(host) ? `${name.split('+')[0].replace(/\./g, '')}@gmail.com` : `${name}@${host}`;
+};
+const GUESTS = new Set(String(process.env.ALLOWED_EMAILS || '').split(/[\s,;]+/).map(cleanEmail).filter(Boolean));
+const guestListOn = () => GUESTS.size > 0;
+const isAllowed = email => !guestListOn() || GUESTS.has(cleanEmail(email));
+
+// ─── Staying signed in ────────────────────────────────────────────────────────
+// The host wipes local files and memory on every deploy, which used to sign
+// everyone out. So the browser keeps its own account record (Drive link included)
+// in a cookie only this server can read: AES-256-GCM, key from SESSION_SECRET,
+// never visible to page scripts. After a wipe the record is put back from there.
+const REMEMBER = 'rc_me', REMEMBER_MS = 365 * 24 * 60 * 60 * 1000;
+const rememberKey = crypto.createHash('sha256').update('rc-remember:' + (process.env.SESSION_SECRET || 'dev-only-insecure-secret')).digest();
+const fingerprint = user => crypto.createHash('sha256').update(JSON.stringify([user.id, user.googleId, user.email, user.name, user.picture, user.drive || null])).digest('base64url').slice(0, 16);
+function seal(user) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', rememberKey, iv);
+  const { id, googleId, email, name, picture, createdAt, drive } = user;
+  const body = Buffer.concat([c.update(JSON.stringify({ user: { id, googleId, email, name, picture, createdAt, drive }, at: Date.now() })), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64url');
+}
+function unseal(text) {
+  try {
+    const b = Buffer.from(String(text), 'base64url'), d = crypto.createDecipheriv('aes-256-gcm', rememberKey, b.subarray(0, 12), { authTagLength: 16 });
+    d.setAuthTag(b.subarray(12, 28));
+    const o = JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString());
+    return o.user && /^u-[0-9a-f]{16}$/.test(o.user.id) && o.user.googleId && Date.now() - o.at < REMEMBER_MS ? o : null;
+  } catch (e) { return null; }
+}
+const readCookie = (req, name) => { const m = new RegExp('(?:^|;\\s*)' + name + '=([^;]+)').exec(req.headers.cookie || ''); return m ? m[1] : null; };
+const cookieOpts = () => ({ httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE === '1' || /^https:/.test(process.env.BASE_URL || ''), path: '/' });
+function remember(res, user) { res.cookie(REMEMBER, seal(user), { ...cookieOpts(), maxAge: REMEMBER_MS }); }
+function forget(res) { res.clearCookie(REMEMBER, cookieOpts()); }
+// Puts a wiped account back. A record that is still here always wins
+// over the cookie, which may be older and from another device.
+function restoreUser(saved) {
+  const known = findUserByGoogleId(saved.googleId);
+  if (known) return known;
+  const users = loadUsers();
+  users.push(saved);
+  saveUsers(users);
+  fs.mkdirSync(path.join(__dirname, 'music', saved.id), { recursive: true });
+  return saved;
+}
+
 // ─── Google sign-in ───────────────────────────────────────────────────────────
-// Invite-gating is handled entirely by Google itself: the OAuth consent screen
-// stays in "Testing" status with an explicit test-user allowlist, so only
-// accounts you've added there can even complete sign-in. No invite code needed
-// here — if someone reaches the callback with a valid Google profile, Google
-// already let them through the gate.
+// Google proves who someone is; the guest list above decides whether they get in.
 function findOrCreateGoogleUser({ googleId, email, name, picture }) {
   let user = findUserByGoogleId(googleId);
   if (user) {
@@ -180,9 +230,18 @@ function authenticate(email, password) {
 // ─── Express middleware ───────────────────────────────────────────────────────
 // Attaches req.user when a valid session exists; requireAuth() 401s otherwise.
 function attachUser(req, res, next) {
-  if (req.session && req.session.userId) {
-    req.user = findUserById(req.session.userId) || null;
+  let user = req.session && req.session.userId ? findUserById(req.session.userId) : null;
+  const saved = unseal(readCookie(req, REMEMBER));
+  if (!user && saved) {
+    user = isAllowed(saved.user.email) ? restoreUser(saved.user) : null;
+    if (user && req.session) req.session.userId = user.id;
   }
+  if (user && user.googleId) {
+    if (!isAllowed(user.email)) { forget(res); user = null; if (req.session) delete req.session.userId; }
+    // renew it when something changed (a new Drive link, say), or once a week so that it never runs out while in use
+    else if (!saved || fingerprint(saved.user) !== fingerprint(user) || Date.now() - saved.at > 7 * 24 * 60 * 60 * 1000) remember(res, user);
+  }
+  req.user = user || undefined;
   next();
 }
 function requireAuth(req, res, next) {
@@ -195,5 +254,5 @@ module.exports = {
   createUser, authenticate, findUserById, findUserByEmail,
   findUserByGoogleId, findOrCreateGoogleUser,
   saveDriveRefreshToken, clearDriveRefreshToken, saveDriveFolder,
-  attachUser, requireAuth,
+  attachUser, requireAuth, isAllowed, guestListOn, remember, forget,
 };

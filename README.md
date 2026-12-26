@@ -119,6 +119,13 @@ photographed room that lights it, "esplanade" from Poly Haven, CC0). `src/flat-l
 inside the machine, the pixel screen plays one of fourteen little films from `src/flat-launch-show.js`; all fourteen play before any
 repeats. To add one, add a function to `F` there. If the model file or WebGL is missing, the page goes straight to the player.
 
+## Who can sign in
+
+`ALLOWED_EMAILS` (comma separated Google accounts) is the guest list, checked at sign-in and on every request. Set it before
+publishing the Google OAuth app: an empty list lets anyone in. Publish the app, because while it is in "Testing" Google expires
+every Drive link after seven days. Sign-ins survive deploys that wipe local files: the browser keeps the account record in an
+encrypted cookie, readable only with `SESSION_SECRET` (changing that secret signs everyone out).
+
 ## Discovery feed
 
 The bell in the library header opens up to 3 new artists (a track each, with a 30-second Deezer preview) found through
