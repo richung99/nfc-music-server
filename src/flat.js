@@ -13,7 +13,8 @@ function applyPal(i,say){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone')
  ICON_CACHE={};PIXEL_CACHE={};for(const k in ICOURL)delete ICOURL[k];loadAll().then(()=>{if(!S.busy&&$('#cyl'))buildDrum();});
  if(say&&!S.busy)lcdMsg('PALETTE '+pad(i+1)+'/'+pad(PAL.length),p.n);}
 /* ---------- sound ---------- */
-let ac;function tick(f=1800,d=.025,v=.03){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();tone(ac,f,d,v);}catch(e){}}
+let ac;function tick(f=1800,d=.025,v=.03,type){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();tone(ac,f,d,v,type);}catch(e){}}
+const press=(f=1200,d=.04,v=.034)=>tick(f,d,v,'press');// a key going down
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 /* ---------- pixel icons (original slot symbols) ---------- */
 const SYMBOL_ICON={snail:'snail',stroll:'footprint',quick:'rabbit',fast:'car',ultra:'rocket',bedroom:'bed',cafe:'coffee',drive:'wheel',travel:'plane',gym:'muscle',work:'work',sunny:'sunny',rainy:'rainy',stormy:'stormy',windy:'windy',snowy:'snowy',cloudy:'cloudy'};
@@ -113,7 +114,7 @@ document.addEventListener('pointerdown',e=>{if(e.button>0||(GP.id!=null&&!e.isPr
  if(!e.target.closest('#gkey')||S.busy)return;GP.id=e.pointerId;clearTimeout(GP.t);GP.t=setTimeout(()=>{GP.t=null;gpOpen();},220);});
 document.addEventListener('pointermove',e=>{if(GP.open&&(e.pointerId===GP.id||(GP.id==null&&e.pointerType==='mouse')))gpHover(gpAt(e));});
 document.addEventListener('pointerup',e=>{if(e.pointerId!==GP.id)return;GP.id=null;
- if(GP.t){clearTimeout(GP.t);GP.t=null;if(S.busy)return;if(READY&&S.gi!==0){tick(1200);setGenre(0);}else gpOpen();return;}
+ if(GP.t){clearTimeout(GP.t);GP.t=null;if(S.busy)return;if(READY&&S.gi!==0){press();setGenre(0);}else gpOpen();return;}
  if(!GP.open)return;if(GP.hv>=0||GP.slid)gpClose(GP.hv);else gpStay();});
 document.addEventListener('pointercancel',e=>{if(e.pointerId!==GP.id)return;GP.id=null;if(GP.t){clearTimeout(GP.t);GP.t=null;}if(GP.open)gpStay();});
 // the phone's own long-press, scroll and edge-swipe gestures would take the finger away, and its late click would land on whatever is under the list
@@ -126,7 +127,7 @@ function playItem(a){if(!a||S.busy)return;tick(1700,.08,.04);if(a.mix){playMix(a
 async function fetchSaved(){try{const r=await fetch('/api/saved');if(r.ok)S.saved=await r.json();}catch(e){}}
 async function savePl(p){try{const r=await fetch('/api/saved',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});if(r.ok||r.status===409){await fetchSaved();return true;}}catch(e){}return false;}
 async function unsavePl(id){try{await fetch('/api/saved/'+encodeURIComponent(id),{method:'DELETE'});await fetchSaved();return true;}catch(e){return false;}}
-async function toggleStar(){const a=curAl();if(!a)return;tick(1300,.04);
+async function toggleStar(){const a=curAl();if(!a)return;press(1300);
  if(a.mix){const was=isSaved(a.id);if(was)await unsavePl(a.id);else await savePl(a.p);const keep=a.id;buildDrum();const i=L.findIndex(x=>x.id===keep);if(i>=0){rot=i;setRot(i,true);}lcdMsg(was?'REMOVED':'SAVED TO MIXES','');return;}
  if(S.favs.has(a.id))S.favs.delete(a.id);else S.favs.add(a.id);lsSet('rc_favs',[...S.favs]);
  if(S.gi===FAVI){const keep=Math.round(rot);buildDrum();rot=Math.min(keep,Math.max(0,L.length-1));setRot(rot,true);}else lcd(a);}
@@ -177,7 +178,7 @@ async function doSpin(){if(SPC.busy||!batch||batch.isGenerating||!pullsLeft()||!
  if(!pullsLeft()){try{const r=await fetch('/api/gacha/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({batchId:batch.batchId})});if(r.ok)batch=await r.json();}catch(e){}}
  SPC.pl=chosen;SPC.pulled=true;showReveal();SPC.busy=false;$('#spp').classList.remove('dis');if(pullsLeft()>0&&!batch.isGenerating)$('#spb').classList.remove('dis');}
 function showReveal(){const p=SPC.pl;if(!p)return;spl(esc(p.name?'MIX':'MIX')+' &middot; '+(p.trackCount||0)+' TRK',fmtDur(p.totalDuration||0),esc(p.name).toUpperCase(),[p.mood,p.speed,p.setting].map(x=>NAMES[x]||'').join(' &middot; '),isSaved(p.id));$('#spl').insertAdjacentHTML('beforeend',mosHTML(p.id,p.covers));mosFill();}
-async function spinStar(){const p=SPC.pl;if(!p)return;tick(1300,.04);if(isSaved(p.id))await unsavePl(p.id);else{await savePl(p);act('spin-save',p.name||p.id);}showReveal();}
+async function spinStar(){const p=SPC.pl;if(!p)return;press(1300);if(isSaved(p.id))await unsavePl(p.id);else{await savePl(p);act('spin-save',p.name||p.id);}showReveal();}
 function closeSpin(){if(SPC.busy)return;discStop();$('#spin').className='';if(SPC.pulled){SPC.pulled=false;setGenre(MIXI);}}
 /* ---------- AI: the user's own key (Gemini / Groq / OpenRouter free, Claude paid) ---------- */
 const AIPV=[{k:'gemini',n:'GEMINI',f:'BEST PICK',u:'AISTUDIO.GOOGLE.COM/APIKEY',h:'https://aistudio.google.com/apikey',t:'RECOMMENDED · FREE · NO CARD',p:'AQ...'},
@@ -220,7 +221,7 @@ async function guestOut(id){if(GU.busy)return;if(GU.ask!==id){GU.ask=id;guestCar
 /* ---------- events ---------- */
 let DRAG=false;// a finger is on the drum
 function bindLib(){
- $('#gk').onclick=e=>{const b=e.target.closest('[data-g]');if(!b||S.busy)return;tick(1200);setGenre(+b.dataset.g);};
+ $('#gk').onclick=e=>{const b=e.target.closest('[data-g]');if(!b||S.busy)return;press();setGenre(+b.dataset.g);};
  $('#q').oninput=e=>{S.q=e.target.value;rot=0;buildDrum();};
  $('#bPlay').onclick=()=>NEEDL?goLink():playItem(curAl());$('#bShuf').onclick=()=>NEEDL?goLink():shuffle();$('#bSpin').onclick=()=>{if(NEEDL)goLink();else if(!S.busy)openSpin();};
  const w=$('#drumw');let d=null;DRAG=false;

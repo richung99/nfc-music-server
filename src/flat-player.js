@@ -11,7 +11,8 @@ function applyPal(i,say){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone')
  ICON_CACHE={};PIXEL_CACHE={};for(const k in ICOURL)delete ICOURL[k];loadAll().then(()=>render(true));
  if(say)lcdMsg('PALETTE '+pad(i+1)+'/'+pad(PAL.length),p.n);}
 /* ---------- sound ---------- */
-let ac;function tick(f=1800,d=.025,v=.03){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();tone(ac,f,d,v);}catch(e){}}
+let ac;function tick(f=1800,d=.025,v=.03,type){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();tone(ac,f,d,v,type);}catch(e){}}
+const press=(f=1200,d=.04,v=.034)=>tick(f,d,v,'press');// a key going down
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 /* ---------- pixel icons (original slot symbols) ---------- */
 const SYMBOL_ICON={snail:'snail',stroll:'footprint',quick:'rabbit',fast:'car',ultra:'rocket',bedroom:'bed',cafe:'coffee',drive:'wheel',travel:'plane',gym:'muscle',work:'work',sunny:'sunny',rainy:'rainy',stormy:'stormy',windy:'windy',snowy:'snowy',cloudy:'cloudy'};
@@ -348,8 +349,8 @@ document.addEventListener('pointerdown',e=>{
 const rerenderTL=()=>{const tl=$('#tl'),sc=tl.scrollTop;tl.innerHTML=tlHTML();tl.scrollTop=sc;};
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
- if(a==='lopen'){tick(1300,.03);openLab();return;}if(a[0]==='l'&&LAB.open){tick(1300,.03);labAct(a,b);return;}
- if(a==='pal'){tick(1300,.03);applyPal((S.pal+1)%PAL.length,true);return;}
+ if(a==='lopen'){press(1300);openLab();return;}if(a[0]==='l'&&LAB.open){press(1300);labAct(a,b);return;}
+ if(a==='pal'){press(1300);applyPal((S.pal+1)%PAL.length,true);return;}
  if(a==='back'){location.href='/';return;}
  if(a==='card'){writeCard();return;}
  if(!album)return;
