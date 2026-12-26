@@ -180,7 +180,7 @@ function showReveal(){const p=SPC.pl;if(!p)return;spl(esc(p.name?'MIX':'MIX')+' 
 async function spinStar(){const p=SPC.pl;if(!p)return;tick(1300,.04);if(isSaved(p.id))await unsavePl(p.id);else{await savePl(p);act('spin-save',p.name||p.id);}showReveal();}
 function closeSpin(){if(SPC.busy)return;discStop();$('#spin').className='';if(SPC.pulled){SPC.pulled=false;setGenre(MIXI);}}
 /* ---------- AI: the user's own key (Gemini / Groq / OpenRouter free, Claude paid) ---------- */
-const AIPV=[{k:'gemini',n:'GEMINI',f:'BEST PICK',u:'AISTUDIO.GOOGLE.COM/APIKEY',h:'https://aistudio.google.com/apikey',t:'RECOMMENDED · FREE · NO CARD',p:'AIza...'},
+const AIPV=[{k:'gemini',n:'GEMINI',f:'BEST PICK',u:'AISTUDIO.GOOGLE.COM/APIKEY',h:'https://aistudio.google.com/apikey',t:'RECOMMENDED · FREE · NO CARD',p:'AQ...'},
  {k:'groq',n:'GROQ',f:'FREE',u:'CONSOLE.GROQ.COM/KEYS',h:'https://console.groq.com/keys',t:'FREE KEY · NO CARD',p:'gsk_...'},
  {k:'openrouter',n:'OPENROUTER',f:'FREE',u:'OPENROUTER.AI/KEYS',h:'https://openrouter.ai/keys',t:'FREE MODELS · 50 A DAY',p:'sk-or-...'},
  {k:'anthropic',n:'CLAUDE',f:'PAID',u:'CONSOLE.ANTHROPIC.COM/SETTINGS/KEYS',h:'https://console.anthropic.com/settings/keys',t:'BEST QUALITY · PAID',p:'sk-ant-...'}];

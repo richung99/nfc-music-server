@@ -521,15 +521,18 @@ app.put('/api/ai-key', maybeRequireAuth, async (req, res) => {
   try {
     await aiKeys.validateAndSave(req.user.id, req.body && req.body.provider, req.body && req.body.key);
     gacha.resetNaming(req.user.id);
+    auth.remember(res, auth.findUserById(req.user.id));
     res.json({ available: true, ...aiKeys.info(req.user.id) });
   } catch (e) {
-    const msg = { format: 'WRONG KIND OF KEY', rejected: 'KEY REJECTED', credits: 'KEY HAS NO CREDITS' }[e.code] || 'COULD NOT CHECK KEY';
-    res.status(e.code === 'failed' || !e.code ? 502 : 400).json({ error: msg });
+    const msg = { format: 'WRONG KIND OF KEY', rejected: 'KEY REJECTED', credits: 'KEY HAS NO CREDITS', model: 'NO MODEL FOR THIS KEY' }[e.code] || 'COULD NOT CHECK KEY';
+    if (e.code !== 'format') console.error(`[ai-key] ${req.body && req.body.provider}: ${e.code || 'error'} ${e.status || ''} ${String(e.message).slice(0, 200)}`);
+    res.status(e.code === 'failed' || !e.code ? 502 : 400).json({ error: e.status ? `${msg} (${e.status})` : msg });
   }
 });
 app.delete('/api/ai-key', maybeRequireAuth, (req, res) => {
   if (!MULTI_TENANT) return res.status(404).json({ error: 'Not available.' });
   aiKeys.remove(req.user.id);
+  auth.remember(res, auth.findUserById(req.user.id));
   res.json({ available: true, set: false });
 });
 function userKeyFor(req) { return MULTI_TENANT ? req.user.id : null; }

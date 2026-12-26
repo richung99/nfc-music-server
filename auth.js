@@ -94,6 +94,12 @@ function savePass(userId, pass) {
   user.pass = pass;
   saveUsers(users);
 }
+function saveAi(userId, ai) {
+  const users = loadUsers(), user = users.find(u => u.id === userId);
+  if (!user) return;
+  user.ai = ai;
+  saveUsers(users);
+}
 // Both secrets go in, so a short SESSION_SECRET can't be guessed from a cookie or a link.
 const serverSecret = `${process.env.SESSION_SECRET || 'dev-only-insecure-secret'}:${process.env.GOOGLE_CLIENT_SECRET || ''}`;
 
@@ -104,11 +110,11 @@ const serverSecret = `${process.env.SESSION_SECRET || 'dev-only-insecure-secret'
 // never visible to page scripts. After a wipe the record is put back from there.
 const REMEMBER = 'rc_me', REMEMBER_MS = 365 * 24 * 60 * 60 * 1000;
 const rememberKey = crypto.createHash('sha256').update('rc-remember:' + serverSecret).digest();
-const fingerprint = user => crypto.createHash('sha256').update(JSON.stringify([user.id, user.googleId, user.email, user.name, user.picture, user.drive || null, user.pass || null])).digest('base64url').slice(0, 16);
+const fingerprint = user => crypto.createHash('sha256').update(JSON.stringify([user.id, user.googleId, user.email, user.name, user.picture, user.drive || null, user.pass || null, user.ai || null])).digest('base64url').slice(0, 16);
 function seal(user) {
   const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', rememberKey, iv);
-  const { id, googleId, email, name, picture, createdAt, drive, pass } = user;
-  const body = Buffer.concat([c.update(JSON.stringify({ user: { id, googleId, email, name, picture, createdAt, drive, pass }, at: Date.now() })), c.final()]);
+  const { id, googleId, email, name, picture, createdAt, drive, pass, ai } = user;
+  const body = Buffer.concat([c.update(JSON.stringify({ user: { id, googleId, email, name, picture, createdAt, drive, pass, ai }, at: Date.now() })), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64url');
 }
 function unseal(text) {
@@ -123,8 +129,7 @@ const readCookie = (req, name) => { const m = new RegExp('(?:^|;\\s*)' + name + 
 const cookieOpts = () => ({ httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE === '1' || /^https:/.test(process.env.BASE_URL || ''), path: '/' });
 function remember(res, user) { res.cookie(REMEMBER, seal(user), { ...cookieOpts(), maxAge: REMEMBER_MS }); }
 function forget(res) { res.clearCookie(REMEMBER, cookieOpts()); }
-// Puts a wiped account back. A record that is still here always wins
-// over the cookie, which may be older and from another device.
+// Puts a wiped account back. If another of their devices already did, that record stays.
 function restoreUser(saved) {
   const known = findUserByGoogleId(saved.googleId);
   if (known) return known;
@@ -133,6 +138,14 @@ function restoreUser(saved) {
   saveUsers(users);
   fs.mkdirSync(path.join(__dirname, 'music', saved.id), { recursive: true });
   return saved;
+}
+// Someone may link Drive or add an AI key on one device while another still carries an older copy: the newer one wins.
+function mergeNewer(user, saved) {
+  let changed = false;
+  for (const k of ['drive', 'ai']) if (((saved[k] && saved[k].at) || 0) > ((user[k] && user[k].at) || 0)) { user[k] = saved[k]; changed = true; }
+  if (!changed) return;
+  const users = loadUsers(), i = users.findIndex(u => u.id === user.id);
+  if (i >= 0) { users[i] = user; saveUsers(users); }
 }
 
 // ─── Google sign-in ───────────────────────────────────────────────────────────
@@ -176,6 +189,7 @@ function saveDriveRefreshToken(userId, refreshToken) {
   if (!user) return;
   user.drive = user.drive || {};
   user.drive.refreshToken = refreshToken;
+  user.drive.at = Date.now();
   saveUsers(users);
 }
 // The link stopped working: forget the token (the chosen folder is kept for when they reconnect).
@@ -184,6 +198,7 @@ function clearDriveRefreshToken(userId) {
   const user = users.find(u => u.id === userId);
   if (!user || !user.drive) return;
   delete user.drive.refreshToken;
+  user.drive.at = Date.now();
   saveUsers(users);
 }
 function saveDriveFolder(userId, folderId, folderName) {
@@ -193,6 +208,7 @@ function saveDriveFolder(userId, folderId, folderName) {
   user.drive = user.drive || {};
   user.drive.folderId = folderId;
   user.drive.folderName = folderName;
+  user.drive.at = Date.now();
   saveUsers(users);
 }
 
@@ -241,6 +257,7 @@ function attachUser(req, res, next) {
     user = restoreUser(saved.user);
     if (req.session) req.session.userId = user.id;
   }
+  if (user && saved && saved.user.googleId === user.googleId) mergeNewer(user, saved.user);
   if (user && user.googleId) {
     const pass = check(user);
     if (!pass) { forget(res); user = null; if (req.session) delete req.session.userId; }
@@ -263,5 +280,5 @@ module.exports = {
   createUser, authenticate, findUserById, findUserByEmail,
   findUserByGoogleId, findOrCreateGoogleUser,
   saveDriveRefreshToken, clearDriveRefreshToken, saveDriveFolder,
-  attachUser, requireAuth, setGate, check, savePass, cleanEmail, serverSecret, remember, forget,
+  attachUser, requireAuth, setGate, check, savePass, saveAi, cleanEmail, serverSecret, remember, forget,
 };
