@@ -100,8 +100,6 @@ const F={
   ball(c,X,Y0,(X-48)*.2+fall*2+(pat(.36)-pat(.48))*.25);x.restore();},
 };
 const NAMES=Object.keys(F),NIGHT='#141626';
-// the big capsule, face on: ivory lid, coloured cup, shade on the right, one soft highlight
-function capsule(X,Y0,q,c){for(let j=-q-1;j<=q+1;j++)for(let i=-q-1;i<=q+1;i++){const d=Math.hypot(i,j);if(d>q+.9)continue;const top=j<0;r(d>q-.4||Math.abs(j)<1?K:top?WH:c,X+i,Y0+j,1,1);if(d<=q-.4&&Math.abs(j)>=1){const e=Math.hypot(i+4,j+5);if(e>q-1.5)r(top?'rgba(70,60,40,.2)':'rgba(0,0,0,.26)',X+i,Y0+j,1,1);const g=Math.atan2(j,i);if(d>q-5.500&&d<q-2.500&&g>-2.700&&g<-2.150)r('#fff',X+i,Y0+j,1,1);}}}
 function pick(){let bag=[];try{bag=(JSON.parse(localStorage.getItem('rc_show_bag'))||[]).filter(n=>F[n]);}catch(e){}
  let last='';try{last=localStorage.getItem('rc_show_last')||'';}catch(e){}
  if(!bag.length){bag=NAMES.slice();for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}if(bag[bag.length-1]===last&&bag.length>1)bag.unshift(bag.pop());}
@@ -110,13 +108,10 @@ function pick(){let bag=[];try{bag=(JSON.parse(localStorage.getItem('rc_show_bag
 function draw(kind,u,ms,c,accent){x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;
  if(kind==='off'){r('#0b0c18',0,0,W,H);return;}
  if(kind==='wake'){r('#0b0c18',0,0,W,H);const w=es(cl(u*2))*W/2,h=Math.max(1,es(cl(u*2-1))*H/2);r('#dff3ff',W/2-w,H/2-h,w*2,h*2);return;}
- if(kind==='idle'){// waiting for you: one mystery capsule, breathing slowly. u is how far the dial has been turned: it starts to rock, never more than a pixel or two
-  r(NIGHT,0,0,W,H);const q=28,X=W/2+(u>0?Math.round(Math.sin(ms*.028)*Math.min(1.4,u*2)):0),Y0=H/2-2+Math.round(Math.sin(ms*.0018)*.9);
-  for(let j=-1;j<=1;j++){const e=17*Math.sqrt(1-(j/1.6)**2);r('#0a0b16',W/2-e,H-3+j,e*2,1);}
-  capsule(X,Y0,q,accent);ell(K,X,Y0,18.4,18.4);ell(WH,X,Y0,17.3,17.3);// the sticker, with an upright question mark so it always reads
-  ['...#######...','..#########..','.####...####.','####.....####','####.....####','.........####','........####.','.......####..','......####...','.....####....','.....####....','.....####....','.............','.............','.....####....','.....####....','.....####....'].forEach((z,b)=>[...z].forEach((g,a)=>{if(g==='#')r(K,X-6+a,Y0-8+b,1,1);}));return;}
- if(kind==='out'){// here it comes: three arrows, lit one after another, down to the slide
-  r(NIGHT,0,0,W,H);for(let k=0;k<3;k++){const on=(Math.floor(ms/170)%4)===k,y=12+k*16;x.globalAlpha=on?1:.28;for(let i=0;i<=11;i++){r(accent,W/2-12+i,y+i,2,4);r(accent,W/2+11-i,y+i,2,4);}x.globalAlpha=1;}return;}
+ if(kind==='idle'){// waiting for you: a plain loading wheel, eight dots, the bright one going round once a second
+  r(NIGHT,0,0,W,H);const n=Math.floor(ms/125)%8;for(let i=0;i<8;i++){const a=i/8*TAU-TAU/4,age=(n-i+8)%8;x.globalAlpha=[1,.72,.52,.38,.28,.2,.16,.13][age];const X=Math.round(W/2-4+Math.cos(a)*19),Y0=Math.round(H/2-4+Math.sin(a)*19);[3,5,7,7,7,5,3].forEach((w,j)=>r(WH,X+(7-w)/2,Y0+j,w,1));}x.globalAlpha=1;return;}
+ if(kind==='out'){// here it comes: arrows down to the slide
+  r(accent,0,0,W,H);for(let i=0;i<9;i++)for(let j=0;j<6;j++)if((i+j)%2)r('rgba(0,0,0,.12)',i*13,j*13,13,13);for(let k=0;k<3;k++){const y=((ms*.045+k*24)%72)-14;for(let i=0;i<15;i++)r(K,W/2-15+i,y+i-1,31-i*2,3);for(let i=0;i<12;i++)r(WH,W/2-12+i,y+i,25-i*2,1);}return;}
  if(kind==='win'){// the album card is floating in front of this now, so it only keeps quiet company: slow level bars from edge to edge
   r(NIGHT,0,0,W,H);const t=es(cl(u/.3));for(let i=0;i<14;i++){const v=(Math.sin(ms*.0031+i*1.7)+Math.sin(ms*.0019+i*2.9)+2)/4,h=Math.round(t*(8+v*40));x.globalAlpha=.42;r(accent,2+i*8,H-4-h,6,h);x.globalAlpha=.85;r(accent,2+i*8,H-6-h,6,1);x.globalAlpha=1;}return;}
  if(flip){x.setTransform(-1,0,0,1,W,0);}(F[kind]||F.parachute)(cl(u),ms,c);x.setTransform(1,0,0,1,0,0);}
