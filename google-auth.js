@@ -4,9 +4,9 @@
 // Google OAuth flow:
 //   - Login:   we verify the returned ID token and use its `sub` as a stable
 //              Google user id.
-//   - Guests:  ALLOWED_EMAILS (see auth.js) says who may use this server. The
-//              OAuth app itself can then be published: while it is in "Testing",
-//              Google expires every Drive link after seven days.
+//   - Guests:  guests.js says who may use this server. The OAuth app itself can
+//              then be published: while it is in "Testing", Google expires every
+//              Drive link after seven days.
 //   - Drive:   we request the drive scope up front, so a successful login
 //              also grants Drive access (read the library, write uploads) —
 //              no separate "connect your Drive" step.
@@ -59,7 +59,7 @@ function getAuthUrl(email) {
 // Exchanges the ?code= from the callback for tokens, verifies the ID token,
 // finds-or-creates the local user record, and stores the Drive refresh token.
 // Returns the local user object.
-async function handleCallback(code) {
+async function handleCallback(code, inv) {
   const client = newOAuth2Client();
   const { tokens } = await client.getToken(code);
   client.setCredentials(tokens);
@@ -69,11 +69,11 @@ async function handleCallback(code) {
     audience: process.env.GOOGLE_CLIENT_ID,
   });
   const payload = ticket.getPayload();
-  // turned away before anything is stored
-  if (payload.email_verified === false || !auth.isAllowed(payload.email)) {
-    client.revokeToken?.(tokens.refresh_token || tokens.access_token)?.catch?.(() => {});
-    throw Object.assign(new Error('not on the guest list'), { notInvited: true, email: payload.email });
-  }
+  // turned away before anything is stored. inv: the invite link they came through, if any
+  const known = auth.findUserByGoogleId(payload.sub);
+  const who = { googleId: payload.sub, email: payload.email, name: payload.name, pass: known && known.pass };
+  const pass = payload.email_verified === false ? null : (inv && auth.check({ ...who, pass: { inv } })) || auth.check(who);
+  if (!pass) throw Object.assign(new Error('not invited'), { notInvited: true });
 
   const user = auth.findOrCreateGoogleUser({
     googleId: payload.sub,
@@ -81,6 +81,8 @@ async function handleCallback(code) {
     name: payload.name,
     picture: payload.picture,
   });
+
+  if (pass.inv) auth.savePass(user.id, pass);
 
   // Google's consent screen lets people leave the Drive box unticked. The sign-in
   // still works then, but the token can't read Drive, so don't store it as a link

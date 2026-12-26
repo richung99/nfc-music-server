@@ -39,7 +39,7 @@ const matchQ=a=>!S.q||(a.t+' '+a.a+' '+(a.g||'')).toLowerCase().includes(S.q.toL
 const list=()=>S.gi===MIXI?mixList().filter(matchQ):S.gi===FAVI?AL.filter(a=>S.favs.has(a.id)).filter(matchQ):AL.filter(a=>(S.gi===0||a.g===GEN[S.gi])&&matchQ(a));
 const gcount=i=>i===0?AL.length:AL.filter(a=>a.g===GEN[i]).length;
 /* ---------- chrome ---------- */
-let AIK={available:false,set:false};
+let AIK={available:false,set:false},ME={};
 /* ---------- activity log (feeds the year-end wrapped; see listening.js) ---------- */
 const ACT_SESS=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
 function act(name,ref){try{const ev={id:((window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,12)),t:Date.now(),tz:new Date().getTimezoneOffset(),act:name,ref:ref?String(ref).slice(0,200):undefined,sess:ACT_SESS};
@@ -69,7 +69,7 @@ async function discPlay(i){const d=DISC.list[i];if(!d)return;if(DI===i){discStop
 const discKey=()=>DISC.enabled?keyCap('d dsk '+(discNew()?'on':''),'neu','new','data-a="disc" aria-label="Discover new artists"'):'<div class="k off dsk"></div>';
 const aiKey=()=>AIK.available?keyCap('d aik '+(AIK.set?'set':''),'ai','ai','data-a="ai" aria-label="AI naming"'):'<div class="k off aik"></div>';
 const swapKey=(sel,html)=>{const b=document.querySelector(sel);if(b)b.outerHTML=html;};
-function libHTML(){return `<div class="hd"><b>retrochung</b><div class="r" id="cnt"></div></div><div class="lcd" id="lcd"></div>
+function libHTML(){return `<div class="hd"><b>retrochung</b><div class="r" id="cnt"></div>${ME.owner?'<button class="hdb" data-a="guests">guests</button>':''}</div><div class="lcd" id="lcd"></div>
 <input class="input" id="q" placeholder="search" value="${esc(S.q)}" autocomplete="off" autocapitalize="off" spellcheck="false">
 <div id="drumw"><div id="drum"><div id="cyl"></div></div></div>
 <div class="bed" id="gk"><button class="k num w2" id="gkey" style="touch-action:none"><b id="gtx">all</b><span>hold for genre</span></button>${keyCap('','mix','mixes',`data-g="${MIXI}"`)}${keyCap('','fav','favs',`data-g="${FAVI}"`)}${discKey()}${aiKey()}
@@ -200,6 +200,23 @@ async function aiSave(){const el=$('#aik');const key=el&&el.value.trim();if(!key
   AIK=d;aiCard(['KEY OK','TAGS + NAMES ON']);swapKey('#gk .aik',aiKey());}
  catch(e){aiCard(['FAILED','NO CONNECTION']);}}
 async function aiRemove(){try{const r=await fetch('/api/ai-key',{method:'DELETE'});if(r.ok){AIK={available:true,set:false};swapKey('#gk .aik',aiKey());aiCard(['REMOVED','']);}}catch(e){}}
+/* ---------- guests: the owner invites people with a link and can remove them (see guests.js) ---------- */
+let GU={list:null,link:'',ask:'',msg:null,busy:false};
+function guestCard(){const L=GU.list,n=L?L.length:0,m=GU.msg||(!L?['...','LOADING']:[n?`${n} GUEST${n===1?'':'S'}`:'NO GUESTS YET','ONE LINK LETS ONE PERSON IN']);
+ const sc=$('#spin .dcl'),y=sc?sc.scrollTop:0;
+ $('#spin').innerHTML=`<div class="sp-card dsc gst"><div class="sp-top"><b>guests</b><span class="sil">only you see this</span><button class="x" data-a="spclose" aria-label="Close">X</button></div>
+ <div class="lcd"><i class="sw"></i><div class="tt">${m[0]}</div><div class="l3">${m[1]}</div></div>
+ ${n?`<div class="dcl">${L.map(g=>`<div class="dc"><div class="dci"><b>${esc(g.name||g.email)}</b><span>${esc(g.email)}</span></div>${keyCap(GU.ask===g.id?'on':'','x',GU.ask===g.id?'sure?':'remove',`data-a="gout" data-i="${esc(g.id)}"`)}</div>`).join('')}</div>`:''}
+ <div class="bed">${keyCap('w6 l','guest','invite someone',`data-a="ginv" ${GU.link?'':'disabled'}`)}</div></div>`;const s2=$('#spin .dcl');if(s2)s2.scrollTop=y;}
+async function guestLoad(){try{const r=await fetch('/api/guests');if(!r.ok)throw 0;const d=await r.json();GU.link=d.invite;GU.list=d.guests||[];if(!d.guests)GU.msg=["CAN'T LOAD",'GOOGLE DRIVE DID NOT ANSWER'];}catch(e){GU.msg=["CAN'T LOAD",'NO CONNECTION'];}if($('#spin .gst'))guestCard();}
+function openGuests(){GU={list:null,link:'',ask:'',msg:null,busy:false};$('#spin').className='on';guestCard();guestLoad();}
+// the link is fetched before the tap, because phones only open the share sheet straight from a tap
+async function guestInvite(){const url=GU.link;if(!url)return;GU.ask='';
+ const used=m=>{GU.msg=m;GU.link='';guestCard();fetch('/api/guests').then(r=>r.json()).then(d=>{GU.link=d.invite;if($('#spin .gst'))guestCard();}).catch(()=>{});};
+ if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:'RETROCHUNG',text:'Come listen on my jukebox',url});used(['SENT','GOOD FOR 7 DAYS']);return;}catch(e){if(e&&e.name==='AbortError')return;}}
+ try{await navigator.clipboard.writeText(url);used(['LINK COPIED','SEND IT TO ONE PERSON, GOOD FOR 7 DAYS']);}catch(e){GU.msg=['COPY THIS',`<input class="aiin" readonly value="${esc(url)}" onfocus="this.select()">`];guestCard();}}
+async function guestOut(id){if(GU.busy)return;if(GU.ask!==id){GU.ask=id;guestCard();return;}
+ GU.busy=true;GU.msg=['...','SAVING'];guestCard();try{const r=await fetch('/api/guests/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});if(!r.ok)throw 0;GU.list=(await r.json()).guests||[];GU.msg=['REMOVED','THEY ARE SIGNED OUT NOW'];}catch(e){GU.msg=['NOT REMOVED','GOOGLE DRIVE DID NOT ANSWER'];}GU.busy=false;GU.ask='';guestCard();}
 /* ---------- events ---------- */
 function bindLib(){
  $('#gk').onclick=e=>{const b=e.target.closest('[data-g]');if(!b||S.busy)return;tick(1200);setGenre(+b.dataset.g);};
@@ -217,7 +234,7 @@ function bindLib(){
 }
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
- if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='link')goLink();else if(k==='pal')applyPal((S.pal+1)%PAL.length,true);else if(k==='upload'){if(NEEDL)goLink();else go('/upload');}else if(k==='disc')openDisc();else if(k==='dplay')discPlay(+a.dataset.i);else if(k==='aiprov'){AIP=+a.dataset.i;aiCard();}else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();});
+ if(k==='star')toggleStar();else if(k==='sstar')spinStar();else if(k==='spclose')closeSpin();else if(k==='spgo')doSpin();else if(k==='sppl'){if(SPC.pl&&playMix(SPC.pl)){}}else if(k==='ai')openAI();else if(k==='link')goLink();else if(k==='pal')applyPal((S.pal+1)%PAL.length,true);else if(k==='upload'){if(NEEDL)goLink();else go('/upload');}else if(k==='disc')openDisc();else if(k==='dplay')discPlay(+a.dataset.i);else if(k==='aiprov'){AIP=+a.dataset.i;aiCard();}else if(k==='aisave')aiSave();else if(k==='airm')aiRemove();else if(k==='guests'){if(!S.busy)openGuests();}else if(k==='ginv')guestInvite();else if(k==='gout')guestOut(a.dataset.i);});
 document.addEventListener('click',e=>{if(e.target.id==='spin')closeSpin();});
 const QUIPS=['PLEASE STAND BY','DRUM RPM: ENOUGH','NO SHUFFLING WAS HARMED','PRESS ANY KEY. NOT THAT ONE.','NOW WITH 40% MORE KNOB','SERIOUSLY GOOD MUSIC ONLY'];
 setInterval(()=>{if(document.hidden||S.busy||GP.open||Date.now()-idleT<8000||!$('#lcd'))return;const a=curAl(),l3=$('#lcd .l3');if(l3&&a&&!a.mix){l3.textContent=QUIPS[Math.floor(Math.random()*QUIPS.length)];setTimeout(()=>{if(l3.isConnected)l3.textContent=a.a.toUpperCase();},2600);}idleT=Date.now();},3000);
@@ -231,6 +248,7 @@ async function checkLink(){try{const m=await(await fetch('/api/me')).json();NEED
 async function init(){
  $('#app').innerHTML=libHTML();applyPal(S.pal);
  try{const r=await fetch('/api/ai-key');if(r.ok)AIK=await r.json();}catch(e){}
+ try{const r=await fetch('/api/me');if(r.ok)ME=await r.json();}catch(e){}
  loadDisc();
  let albums=[],bad='';try{const r=await fetch('/api/albums');if(!r.ok)throw new Error('SERVER '+r.status);albums=await r.json();}catch(e){bad=e.message||'OFFLINE';}
  AL=albums.filter(a=>!a.hidden).map(mapAlbum);

@@ -36,3 +36,7 @@
 .ailink{height:44px;margin:2px var(--m) 0;padding:0 16px;border:0;border-radius:5px;background:var(--k0);box-shadow:none}.ailink span{font:500 12px RCK;letter-spacing:0;text-transform:lowercase}.ailink b{font:500 10px RCK;letter-spacing:0;text-transform:lowercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .k.lnk{position:absolute;left:50%;top:50%;width:calc(var(--u)*3);height:var(--u);margin-top:calc(var(--u)/-2);transform:translateX(-50%);z-index:6}
 #drumw:has(.lnk) #drum{display:none}
+/* guests: the word in the header (owner only) and its panel */
+.hdb{flex:none;height:44px;margin:-14px -10px -14px -6px;padding:0 10px;border:0;background:none;color:var(--tx);font:500 11px/44px RCK;letter-spacing:0;cursor:pointer}.hd:has(.hdb) .r{margin-left:auto}
+.gst .dcl{margin-bottom:0}.gst .bed{margin-top:var(--g)}.gst .dci span{text-transform:none}.gst .aiin{width:100%;margin:4px 0 0}
+#spin:has(.gst){overflow:hidden}.sp-card.gst{display:flex;flex-direction:column;max-height:100%}.gst>*{flex:none}.gst .dcl{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.gst .dc{flex:none}

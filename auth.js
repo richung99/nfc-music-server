@@ -77,33 +77,38 @@ function findUserByGoogleId(googleId) {
 }
 
 // ─── Guest list ───────────────────────────────────────────────────────────────
-// ALLOWED_EMAILS (comma or space separated) decides who may use this server. It is
-// checked at sign-in and again on every request, so taking someone off the list
-// locks them out as soon as the server restarts with the new value.
-// Left empty, anyone Google lets through can sign in: only safe while the OAuth
-// app is still in "Testing" with its own list of test users.
+// The owner invites and removes people inside the app; see guests.js. It is asked
+// on every request, so a removed guest is out straight away.
 const cleanEmail = e => {
   const [name, host] = String(e || '').trim().toLowerCase().split('@');
   if (!host) return '';
   // Gmail ignores dots and anything after a plus
   return /^(gmail|googlemail)\.com$/.test(host) ? `${name.split('+')[0].replace(/\./g, '')}@gmail.com` : `${name}@${host}`;
 };
-const GUESTS = new Set(String(process.env.ALLOWED_EMAILS || '').split(/[\s,;]+/).map(cleanEmail).filter(Boolean));
-const guestListOn = () => GUESTS.size > 0;
-const isAllowed = email => !guestListOn() || GUESTS.has(cleanEmail(email));
+let gate = null;
+const setGate = g => { gate = g; };
+const check = user => (gate ? gate.check(user) : user.pass || {});
+function savePass(userId, pass) {
+  const users = loadUsers(), user = users.find(u => u.id === userId);
+  if (!user) return;
+  user.pass = pass;
+  saveUsers(users);
+}
+// Both secrets go in, so a short SESSION_SECRET can't be guessed from a cookie or a link.
+const serverSecret = `${process.env.SESSION_SECRET || 'dev-only-insecure-secret'}:${process.env.GOOGLE_CLIENT_SECRET || ''}`;
 
 // ─── Staying signed in ────────────────────────────────────────────────────────
 // The host wipes local files and memory on every deploy, which used to sign
 // everyone out. So the browser keeps its own account record (Drive link included)
-// in a cookie only this server can read: AES-256-GCM, key from SESSION_SECRET,
+// in a cookie only this server can read: AES-256-GCM, key from the server's secrets,
 // never visible to page scripts. After a wipe the record is put back from there.
 const REMEMBER = 'rc_me', REMEMBER_MS = 365 * 24 * 60 * 60 * 1000;
-const rememberKey = crypto.createHash('sha256').update('rc-remember:' + (process.env.SESSION_SECRET || 'dev-only-insecure-secret')).digest();
-const fingerprint = user => crypto.createHash('sha256').update(JSON.stringify([user.id, user.googleId, user.email, user.name, user.picture, user.drive || null])).digest('base64url').slice(0, 16);
+const rememberKey = crypto.createHash('sha256').update('rc-remember:' + serverSecret).digest();
+const fingerprint = user => crypto.createHash('sha256').update(JSON.stringify([user.id, user.googleId, user.email, user.name, user.picture, user.drive || null, user.pass || null])).digest('base64url').slice(0, 16);
 function seal(user) {
   const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', rememberKey, iv);
-  const { id, googleId, email, name, picture, createdAt, drive } = user;
-  const body = Buffer.concat([c.update(JSON.stringify({ user: { id, googleId, email, name, picture, createdAt, drive }, at: Date.now() })), c.final()]);
+  const { id, googleId, email, name, picture, createdAt, drive, pass } = user;
+  const body = Buffer.concat([c.update(JSON.stringify({ user: { id, googleId, email, name, picture, createdAt, drive, pass }, at: Date.now() })), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64url');
 }
 function unseal(text) {
@@ -232,15 +237,19 @@ function authenticate(email, password) {
 function attachUser(req, res, next) {
   let user = req.session && req.session.userId ? findUserById(req.session.userId) : null;
   const saved = unseal(readCookie(req, REMEMBER));
-  if (!user && saved) {
-    user = isAllowed(saved.user.email) ? restoreUser(saved.user) : null;
-    if (user && req.session) req.session.userId = user.id;
+  if (!user && saved && check(saved.user)) {
+    user = restoreUser(saved.user);
+    if (req.session) req.session.userId = user.id;
   }
   if (user && user.googleId) {
-    if (!isAllowed(user.email)) { forget(res); user = null; if (req.session) delete req.session.userId; }
-    // renew it when something changed (a new Drive link, say), or once a week so that it never runs out while in use
-    else if (!saved || fingerprint(saved.user) !== fingerprint(user) || Date.now() - saved.at > 7 * 24 * 60 * 60 * 1000) remember(res, user);
-  }
+    const pass = check(user);
+    if (!pass) { forget(res); user = null; if (req.session) delete req.session.userId; }
+    else {
+      if ((pass.inv || '') !== ((user.pass && user.pass.inv) || '')) { user.pass = pass; savePass(user.id, pass); }
+      // renew it when something changed (a new Drive link, say), or once a week so that it never runs out while in use
+      if (!saved || fingerprint(saved.user) !== fingerprint(user) || Date.now() - saved.at > 7 * 24 * 60 * 60 * 1000) remember(res, user);
+    }
+  } else if (!user && saved) forget(res);
   req.user = user || undefined;
   next();
 }
@@ -254,5 +263,5 @@ module.exports = {
   createUser, authenticate, findUserById, findUserByEmail,
   findUserByGoogleId, findOrCreateGoogleUser,
   saveDriveRefreshToken, clearDriveRefreshToken, saveDriveFolder,
-  attachUser, requireAuth, isAllowed, guestListOn, remember, forget,
+  attachUser, requireAuth, setGate, check, savePass, cleanEmail, serverSecret, remember, forget,
 };

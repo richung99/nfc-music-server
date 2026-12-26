@@ -42,8 +42,16 @@ app.use(session({
     secure: process.env.COOKIE_SECURE === '1', // set to 1 once served over HTTPS
   },
 }));
+// Who may come in: the owner, and the guests they invite from the app (see guests.js).
+const guests = MULTI_TENANT ? require('./guests')({
+  ownerEmail: process.env.CARD_OWNER_EMAIL, secret: auth.serverSecret, cleanEmail: auth.cleanEmail,
+  driveForUser: u => googleAuth.driveForUser(u),
+}) : null;
+if (guests) {
+  auth.setGate(guests);
+  if (!guests.on) console.warn('CARD_OWNER_EMAIL is not set: anyone Google lets through can sign in.');
+}
 app.use(auth.attachUser);
-if (MULTI_TENANT && !auth.guestListOn()) console.warn('ALLOWED_EMAILS is not set: anyone Google lets through can sign in.');
 
 // Resolve the music directory for the current request: per-user under
 // multi-tenant mode, the single shared folder otherwise.
@@ -97,7 +105,7 @@ const PUBLIC_PAGES = new Set(['/login.html', '/favicon.ico', '/robots.txt']);
 const ASSET_EXT = /\.(css|js|png|jpg|jpeg|gif|svg|ico|wav|mp3|glb|woff2?|map)$/i;
 app.use((req, res, next) => {
   if (!MULTI_TENANT) return next();
-  if (req.path.startsWith('/api/') || req.path.startsWith('/audio/') || req.path.startsWith('/drive-audio/') || req.path.startsWith('/card-audio/') || req.path.startsWith('/upload') || req.path.startsWith('/radio/') || req.path.startsWith('/auth/')) return next();
+  if (req.path.startsWith('/api/') || req.path.startsWith('/audio/') || req.path.startsWith('/drive-audio/') || req.path.startsWith('/card-audio/') || req.path.startsWith('/upload') || req.path.startsWith('/radio/') || req.path.startsWith('/auth/') || req.path.startsWith('/join/')) return next();
   if (PUBLIC_PAGES.has(req.path)) return next();
   if (req.user) return next();
   if (req.method === 'GET' && !ASSET_EXT.test(req.path)) {
@@ -109,7 +117,7 @@ app.use((req, res, next) => {
 });
 
 // ─── Auth routes — Sign in with Google ────────────────────────────────────────
-// Login, the guest list (ALLOWED_EMAILS), and
+// Login, the guest list, and
 // Drive authorization all happen in this one redirect round trip.
 app.get('/auth/google', (req, res) => {
   if (!MULTI_TENANT) return res.status(404).send('Not available in single-household mode.');
@@ -130,7 +138,8 @@ app.get('/auth/google/callback', async (req, res) => {
   if (error && req.user) delete req.session.returnTo;
   if (error) return res.redirect(req.user ? '/?drive=no' : `/login.html?error=${encodeURIComponent(error)}`);
   try {
-    const user = await googleAuth.handleCallback(code);
+    const user = await googleAuth.handleCallback(code, req.session.invite);
+    delete req.session.invite;
     req.session.userId = user.id;
     auth.remember(res, auth.findUserById(user.id));
     // only ever a path on this site (never //host or a full URL)
@@ -142,6 +151,31 @@ app.get('/auth/google/callback', async (req, res) => {
     console.error('[auth] Google callback failed:', e.message);
     res.redirect('/login.html?error=' + (e.notInvited ? 'not_invited' : 'failed'));
   }
+});
+
+// ─── Guests ───────────────────────────────────────────────────────────────────
+const siteUrl = req => (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+// GET /join/<token> — an invite link. Opening it uses nothing up (message apps open links to preview them); signing in does.
+app.get('/join/:token', (req, res) => {
+  if (!guests) return res.status(404).send('Not available in single-household mode.');
+  if (req.user) return res.redirect('/');
+  const r = guests.readInvite(req.params.token);
+  // a taken link still goes through to Google: it may be the same guest on a new phone
+  if (r.error) return res.redirect('/login.html?error=' + r.error);
+  req.session.invite = r.inv;
+  res.redirect('/login.html?invited=1');
+});
+function ownerOnly(req, res, next) {
+  if (!guests || !guests.isOwner(req.user)) return res.status(403).json({ error: 'Only the owner can do this.' });
+  next();
+}
+// GET /api/guests -> { guests: [...] | null when the list can't be read, invite: a fresh link }
+app.get('/api/guests', ownerOnly, async (req, res) => {
+  res.json({ guests: await guests.list(), invite: `${siteUrl(req)}/join/${guests.makeInvite()}` });
+});
+app.post('/api/guests/remove', ownerOnly, async (req, res) => {
+  try { await guests.remove(String((req.body && req.body.id) || '')); res.json({ guests: await guests.list() }); }
+  catch (e) { res.status(502).json({ error: 'Could not save to Google Drive.' }); }
 });
 
 app.post('/api/logout', (req, res) => {
@@ -157,6 +191,7 @@ app.get('/api/me', (req, res) => {
     email: req.user.email,
     name: req.user.name,
     picture: req.user.picture,
+    owner: !!guests && guests.isOwner(req.user),
     driveLinked: !!(req.user.drive && req.user.drive.refreshToken),
     driveFolder: req.user.drive ? req.user.drive.folderName || null : null,
   });

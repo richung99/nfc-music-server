@@ -18,7 +18,7 @@ button:focus-visible,.input:focus-visible{outline:2px solid var(--ac);outline-of
 .k svg{position:absolute;left:8px;top:8px;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}.k .f{fill:currentColor;stroke:none}
 .k span{position:absolute;left:8px;right:2px;bottom:6px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k.num b{position:absolute;left:8px;right:4px;top:8px;font:600 17px/1.1 RCK;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.k.w2{grid-column:span 2}.k.w3{grid-column:span 3}.k.w4{grid-column:span 4}.k.w2 svg,.k.w3 svg,.k.w4 svg{width:24px;height:24px}
+.k.w2{grid-column:span 2}.k.w3{grid-column:span 3}.k.w4{grid-column:span 4}.k.w6{grid-column:span 6}.k.w2 svg,.k.w3 svg,.k.w4 svg{width:24px;height:24px}
 .k.d{background:var(--k0);color:var(--kd)}.k.m{background:var(--k2)}.k.l{background:var(--k3);color:#0b0c0e}.k.a{background:var(--ac);color:#0b0c0e}
 .k.on{color:var(--ac)}.k.d.set{color:var(--tx)}
 .k.off,.k[disabled]{background:var(--k0);color:color-mix(in srgb,var(--tx) 24%,var(--k0));pointer-events:none}

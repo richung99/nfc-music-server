@@ -121,10 +121,14 @@ repeats. To add one, add a function to `F` there. If the model file or WebGL is 
 
 ## Who can sign in
 
-`ALLOWED_EMAILS` (comma separated Google accounts) is the guest list, checked at sign-in and on every request. Set it before
-publishing the Google OAuth app: an empty list lets anyone in. Publish the app, because while it is in "Testing" Google expires
-every Drive link after seven days. Sign-ins survive deploys that wipe local files: the browser keeps the account record in an
-encrypted cookie, readable only with `SESSION_SECRET` (changing that secret signs everyone out).
+`CARD_OWNER_EMAIL` is the owner. The owner sees "guests" at the top of the library: it makes invite links (one person each, good
+for seven days) and removes people. The list is kept in `RETROCHUNG Data/guests.json` in the owner's Drive. After a restart
+the list is read when the owner next opens the app; until then guests are let in on the pass in their own browser. See
+`guests.js`.
+
+Publish the Google OAuth app: while it is in "Testing" Google expires every Drive link after seven days. Sign-ins survive
+restarts that wipe local files: the browser keeps the account record in an encrypted cookie, readable only with `SESSION_SECRET`
+and `GOOGLE_CLIENT_SECRET` (changing either signs everyone out).
 
 ## Discovery feed
 
