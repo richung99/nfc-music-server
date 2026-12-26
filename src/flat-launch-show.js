@@ -16,6 +16,12 @@ const PAL={k:K,w:WH,r:R,y:Y,b:B,g:G,p:PK,o:OR,n:BR,s:SK,d:DK,a:GY};
 function art(rows,X,Y0,flip){X=Math.round(X);Y0=Math.round(Y0);rows.forEach((s,j)=>{for(let i=0;i<s.length;i++){const c=PAL[s[i]];if(c){x.fillStyle=c;x.fillRect(X+(flip?s.length-1-i:i),Y0+j,1,1);}}});}
 // the capsule: coloured half, ivory half, black seam, one highlight; a is how far it has rolled
 function ball(c,X,Y0,a=0,q=5){X=Math.round(X);Y0=Math.round(Y0);const s=Math.sin(a),k=Math.cos(a);for(let j=-q-1;j<=q+1;j++)for(let i=-q-1;i<=q+1;i++){const d=i*i+j*j;if(d>(q+1.1)*(q+1.1))continue;const v=i*s-j*k;x.fillStyle=d>(q+.2)*(q+.2)?K:Math.abs(v)<.8?K:v>0?c:WH;x.fillRect(X+i,Y0+j,1,1);}x.fillStyle='#fff';x.fillRect(X-2,Y0-3,2,1);x.fillRect(X-3,Y0-2,1,1);}
+// a figure built from ellipses and thick strokes that share one dark outline: parts are ['e',colour,x,y,rx,ry,tilt] or ['l',colour,x0,y0,x1,y1,width]; colour null = only cuts into the outline
+function form(parts,edge=K){const put=(q,g)=>{x.fillStyle=g?edge:q[1];if(q[0]==='l'){const w=q[6]/2+g,n=Math.max(1,Math.ceil(Math.hypot(q[4]-q[2],q[5]-q[3])));for(let i=0;i<=n;i++)dot(mix(q[2],q[4],i/n),mix(q[3],q[5],i/n),w,w,0);}else dot(q[2],q[3],q[4]+g,q[5]+g,q[6]||0);};
+ parts.forEach(q=>put(q,1));parts.forEach(q=>put(q,0));}
+// one filled ellipse, tilted by t radians
+function dot(X,Y0,a,b,t){const m=Math.ceil(Math.max(a,b))+1,s=Math.sin(t),k=Math.cos(t),cx=Math.round(X),cy=Math.round(Y0);for(let j=-m;j<=m;j++){let i0=null,i1=0;for(let i=-m;i<=m;i++){const dx=cx+i-X,dy=cy+j-Y0,p=(dx*k+dy*s)/a,q=(dy*k-dx*s)/b;if(p*p+q*q<=1.02){if(i0===null)i0=i;i1=i;}}if(i0!==null)x.fillRect(cx+i0,cy+j,i1-i0+1,1);}}
+const ell=(c,X,Y0,a,b,t=0)=>{x.fillStyle=c;dot(X,Y0,a,b,t);};
 const cloud=(X,Y0)=>art(['   wwww   ',' wwwwwwww ','wwwwwwwwww','wwwwwwwwww'],X,Y0);
 const stars=(ms,n=22)=>{for(let i=0;i<n;i++){if((Math.floor(ms/300)+i)%7)r(i%3?'#c9d4ff':WH,(i*37)%W,(i*23)%(H-8),1,1);}};
 const sky=(...c)=>c.forEach((q,i)=>r(q,0,H*i/c.length,W,H/c.length+1));
@@ -23,6 +29,18 @@ const sky=(...c)=>c.forEach((q,i)=>r(q,0,H*i/c.length,W,H/c.length+1));
 function keys(k,u){let i=0;while(i<k.length-2&&u>k[i+1][0])i++;const a=k[i],b=k[i+1],t=seg(u,a[0],b[0]);return[mix(a[1],b[1],t),mix(a[2],b[2],b[4]?t*t:t)-(b[3]||0)*4*t*(1-t)];}
 let flip=false,sd=0;// each run may be mirrored and has its own seed
 const rnd=i=>{const v=Math.sin(sd*91.7+i*47.3)*43758.5453;return v-Math.floor(v);};
+// pins [x,y,radius] of the pachinko board, and one simulated run down it. Of a few tries it keeps the liveliest: far from side to side, and neither rushed nor stuck
+const PINS=(()=>{const o=[[21,21,5],[93,21,5],[57,28,6],[35,47,5],[79,47,5],[2,38,5],[112,38,5]];for(const [y,xs] of [[13,[39,57,75]],[19,[37,77]],[33,[21,93]],[37,[44,70]],[50,[15,57,99]]])xs.forEach(v=>o.push([v,y,1.2]));return o;})();
+let run=null,runFor=-1;
+function pach(){if(runFor===sd&&run)return run;runFor=sd;let best=-1;for(let t=0;t<60;t++){const g=n=>{const v=Math.sin(sd*17.3+t*91.1+n*37.7)*43758.5453;return v-Math.floor(v);};
+  let X=W/2+(g(1)-.5)*70,Y=-7,vx=(g(2)-.5)*50,vy=20,an=0;const path=[],hits=[],q=4;let n=0,lo=X,hi=X,turns=0,last=0;
+  for(;n<560&&Y<H+7;n++){for(let k=0;k<4;k++){const d=1/240;vy+=62*d;X+=vx*d;Y+=vy*d;an+=vx*d/q;
+    if(Y<q+1&&vy<0){Y=q+1;vy=-vy*.6;}
+    if(X<q+1){X=q+1;vx=Math.abs(vx)*.85;}if(X>W-q-1){X=W-q-1;vx=-Math.abs(vx)*.85;}
+    PINS.forEach((p,m)=>{const dx=X-p[0],dy=Y-p[1],D=Math.hypot(dx,dy),R0=q+p[2]+.6;if(D<R0){const nx=dx/D,ny=dy/D,v=vx*nx+vy*ny;X=p[0]+nx*R0;Y=p[1]+ny*R0;if(v<0){const big=p[2]>2;vx-=(big?1.75:1.62)*v*nx;vy-=(big?1.75:1.62)*v*ny;if(big){vx+=nx*26;vy+=ny*22;}if(-v>6)hits.push([n,m]);if(Math.abs(nx)<.12)vx+=(g(n)-.5)*30;}}});}
+   lo=Math.min(lo,X);hi=Math.max(hi,X);const s1=Math.sign(vx);if(s1!==last&&Math.abs(vx)>8){turns++;last=s1;}path.push([X,Y,an]);}
+  let off=0;path.forEach((a,m)=>{off=Math.max(off,Math.abs((a[1]+7)/(H+14)-m/path.length));});const ok=n>200&&n<440,score=(ok?100:0)+(hi-lo)*1.8+turns*3-off*160;if(Y>=H+7&&score>best){best=score;run={path,hits};}}
+ return run;}
 const F={
  // drifts down on a striped parachute past clouds and a bird
  parachute(u,ms,c){sky('#4aa8ff','#6bbcff','#8ed0ff','#b5e3ff');const up=u*70;for(let i=0;i<5;i++)cloud((i*31+rnd(i)*20+ms*.004*(i%2?1:-1)+W*2)%(W+12)-10,(i*22+80-up*(1+i%2*.4)+300)%90-10);
@@ -30,11 +48,12 @@ const F={
   const gy=mix(H+26,H-9,seg(u,.7,.95));r(K,0,gy-1,W,1);r(G,0,gy,W,30);for(let i=0;i<W;i+=9)r('#18a04f',i,gy+2,3,1);
   const s=Math.sin(u*13)*(1-seg(u,.8,.95)),X=W/2+s*17,Y0=u<.12?mix(-8,16,es(u/.12)):mix(16,H-14,es(cl((u-.12)/.83))),open=es(seg(u,.1,.2)),fold=seg(u,.94,1);
   const cw=15*open*(1-fold*.4),cy=Y0-19*open+fold*8,cx=X-s*5;if(open>.1){for(const q of[-1,-.35,.35,1])line(K,cx+q*cw,cy+2,X+q*3,Y0-4);for(let i=-Math.round(cw);i<=cw;i++){const h=Math.round(Math.sqrt(1-(i/(cw+.01))**2)*9);r(K,cx+i,cy-h,1,h+3);if(Math.abs(i)<cw-1)r(Math.floor((i+30)/6)%2?R:WH,cx+i,cy-h+1,1,h);}}ball(c,X,Y0,s*.5);},
- // pachinko: bounces from pin to pin, a new way down every time
- pachinko(u,ms,c){r('#0f1b5c',0,0,W,H);for(let j=0;j<5;j++)for(let i=0;i<9;i++){const X=9+i*12+(j%2?6:0);if(X<W-4){odisc((Math.floor(ms/200)+i+j)%4?Y:'#fff',X,15+j*10,1.4);}}
-  for(let i=0;i<6;i++)r(K,i*W/5-1,H-9,2,9);for(let i=0;i<5;i++)r([R,B,Y,B,R][i],i*W/5+2,H-2,W/5-4,2);
-  const n=6,k=cl(u*1.12,0,1)*n,i=Math.min(n-1,Math.floor(k)),t=k-i;let X=W/2;const xs=[X];for(let q=0;q<n;q++){X+=(rnd(q)>.5?1:-1)*(q?6:3);xs.push(cl(X,16,W-16));}
-  const X1=mix(xs[i],xs[i+1],t),y0=i?i*10-3:-8,y1=(i+1)*10-3;const Y1=mix(y0,y1,t)-Math.sin(t*Math.PI)*(i?6:0)+(u>.9?seg(u,.9,1)*26:0);if(i&&t<.25){r(WH,xs[i]-4,y0+9,2,1);r(WH,xs[i]+4,y0+8,2,1);}ball(c,X1,Y1,X1*.25);},
+ // pachinko: a real bouncing ball among pins and bumpers; a new way down every time
+ pachinko(u,ms,c){const P=pach();r('#0f1b5c',0,0,W,H);for(let i=0;i<9;i++)for(let j=0;j<6;j++)if((i+j)%2)r('#13216b',i*13,j*12,13,12);
+  const f=u*(P.path.length-1),i=Math.floor(f),a=P.path[i],b=P.path[Math.min(i+1,P.path.length-1)],X=mix(a[0],b[0],f-i),Y0=mix(a[1],b[1],f-i),now=i,lit=k=>P.hits.some(h=>h[1]===k&&now>=h[0]&&now<h[0]+9);
+  PINS.forEach((q,k)=>{const on=lit(k);if(q[2]>2){ell(K,q[0],q[1],q[2]+1.2,q[2]+1.2);ell(on?WH:[R,G,PK][k%3],q[0],q[1],q[2]+.2,q[2]+.2);ell(on?Y:WH,q[0],q[1],q[2]-2.3,q[2]-2.3);if(on)for(let m=0;m<8;m++){const e=m/8*TAU;r(Y,q[0]+Math.cos(e)*(q[2]+4),q[1]+Math.sin(e)*(q[2]+4),1,1);}}else odisc(on?WH:Y,q[0],q[1],1.2);});
+  for(let k=0;k<6;k++)r(K,k*W/5-1,H-7,2,7);for(let k=0;k<5;k++){const on=u>.93&&Math.floor(X/(W/5))===k;r(on&&Math.floor(ms/80)%2?WH:[R,B,Y,B,R][k],k*W/5+2,H-2,W/5-4,2);}
+  for(let k=1;k<4;k++){const q=P.path[Math.max(0,i-k*3)];x.globalAlpha=.22-.05*k;disc(c,q[0],q[1],4);x.globalAlpha=1;}ball(c,X,Y0,a[2],4);},
  // a mine cart takes it over hills and round a loop
  coaster(u,ms,c){sky('#ff9a5a','#ffb56b','#ffd08a','#ffe2ad');odisc('#fff1b0',84,17,9);const cam=u*170,g=X=>44+Math.sin(X*.055)*11+Math.sin(X*.021+1)*6;for(let i=0;i<W;i++){const h=20+Math.abs(((i+cam*.4)%46)-23)*.8;r('#e0733f',i,H-34+h*.6,1,40);}
   for(let i=-1;i<W+8;i+=1){const Y0=g(i+cam);if((i+Math.floor(cam))%8===0){r(K,i,Y0+2,2,40);r(BR,i,Y0+3,1,40);}}for(let i=0;i<W;i++){const Y0=g(i+cam);r(K,i,Y0,1,4);r('#e8edf8',i,Y0+1,1,1);}
@@ -80,28 +99,26 @@ const F={
   r('#e8607a',hx+1,hy+2,2,1);r(K,hx+1.500,hy+3,1,1);r(K,hx,hy+4,1,1);r(K,hx+3,hy+4,1,1);x.globalAlpha=.6;for(const j of[3,5]){r(CR,hx+7,hy+j,5,1);r(CR,hx-9,hy+j,4,1);}x.globalAlpha=1;
   ball(c,X,Y0,(X-48)*.2+fall*2+(pat(.36)-pat(.48))*.25);x.restore();},
 };
-const NAMES=Object.keys(F);
+const NAMES=Object.keys(F),NIGHT='#141626';
+// the big capsule, face on: ivory lid, coloured cup, shade on the right, one soft highlight
+function capsule(X,Y0,q,c){for(let j=-q-1;j<=q+1;j++)for(let i=-q-1;i<=q+1;i++){const d=Math.hypot(i,j);if(d>q+.9)continue;const top=j<0;r(d>q-.4||Math.abs(j)<1?K:top?WH:c,X+i,Y0+j,1,1);if(d<=q-.4&&Math.abs(j)>=1){const e=Math.hypot(i+4,j+5);if(e>q-1.5)r(top?'rgba(70,60,40,.2)':'rgba(0,0,0,.26)',X+i,Y0+j,1,1);const g=Math.atan2(j,i);if(d>q-5.500&&d<q-2.500&&g>-2.700&&g<-2.150)r('#fff',X+i,Y0+j,1,1);}}}
 function pick(){let bag=[];try{bag=(JSON.parse(localStorage.getItem('rc_show_bag'))||[]).filter(n=>F[n]);}catch(e){}
  let last='';try{last=localStorage.getItem('rc_show_last')||'';}catch(e){}
  if(!bag.length){bag=NAMES.slice();for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}if(bag[bag.length-1]===last&&bag.length>1)bag.unshift(bag.pop());}
  const n=bag.pop();try{localStorage.setItem('rc_show_bag',JSON.stringify(bag));localStorage.setItem('rc_show_last',n);}catch(e){}
- sd=Math.random()*1000;flip=Math.random()<.5;return n;}
+ sd=Math.random()*1000;flip=Math.random()<.5;if(n==='pachinko')pach();return n;}
 function draw(kind,u,ms,c,accent){x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;
  if(kind==='off'){r('#0b0c18',0,0,W,H);return;}
  if(kind==='wake'){r('#0b0c18',0,0,W,H);const w=es(cl(u*2))*W/2,h=Math.max(1,es(cl(u*2-1))*H/2);r('#dff3ff',W/2-w,H/2-h,w*2,h*2);return;}
- if(kind==='idle'){// waiting for you: one mystery capsule. u is how far the dial has been turned; the further, the more it shakes
-  r('#12142a',0,0,W,H);for(let i=0;i<26;i++){const q=(Math.sin(i*12.9)*43758.5)%1,v=Math.abs(q),t=(Math.sin(ms*.0016+i*2.1)+1)/2;if(t>.35)r(t>.8?'#8b97c4':'#343a66',(i*41)%W,(v*H*1.7+i*7)%H,1,1);}
-  const q=19,a=Math.sin(ms*.0016)*.16+(u>0?Math.sin(ms*.045)*u*.22:0),X=W/2+(u>0?Math.sin(ms*.06)*u*2:0),Y0=H/2-2+Math.sin(ms*.0021)*1.6-(u>0?Math.abs(Math.sin(ms*.03))*u*2:0),s=Math.sin(a),k=Math.cos(a);
-  const w=15-Math.sin(ms*.0021)*1.5;for(let j=-2;j<=2;j++){const e=w*Math.sqrt(1-(j/2.6)**2);r('#0a0b1a',W/2-e,H-7+j,e*2,1);}
-  x.fillStyle=K;for(let j=-q-1;j<=q+1;j++)for(let i=-q-1;i<=q+1;i++){const d=Math.sqrt(i*i+j*j);if(d>q+.9)continue;const v=i*s-j*k,h=i*k+j*s,rim=d>q-.5;let col=rim||Math.abs(v)<1.2?K:v>0?accent:WH;
-   if(!rim&&Math.abs(v)>=1.2){if(d>q-4&&i+j*1.3>6)col=v>0?'#00000000':'#d9d3c6';if((i+11)**2/5+(j+9)**2/9<1)col='#fff';}
-   if(col==='#00000000'){x.fillStyle=accent;x.fillRect(Math.round(X)+i,Math.round(Y0)+j,1,1);x.fillStyle='rgba(0,0,0,.22)';}else x.fillStyle=col;x.fillRect(Math.round(X)+i,Math.round(Y0)+j,1,1);}
-  x.save();x.translate(Math.round(X),Math.round(Y0));x.rotate(a);x.fillStyle=K;['.#####.','##...##','##...##','....##.','...##..','...##..','.......','...##..','...##..'].forEach((z,j)=>[...z].forEach((g,i)=>{if(g==='#')x.fillRect(i-3,j-14,1,1);}));x.restore();return;}
- if(kind==='out'){// here it comes: arrows down to the slide
-  r(accent,0,0,W,H);for(let i=0;i<9;i++)for(let j=0;j<6;j++)if((i+j)%2)r('rgba(0,0,0,.12)',i*13,j*13,13,13);for(let k=0;k<3;k++){const y=((ms*.045+k*24)%72)-14;for(let i=0;i<15;i++)r(K,W/2-15+i,y+i-1,31-i*2,3);for(let i=0;i<12;i++)r(WH,W/2-12+i,y+i,25-i*2,1);}return;}
- if(kind==='win'){sky(R,OR,Y);for(let i=0;i<16;i++){const a=i/16*TAU+ms*.0006;if(i%2){for(let q=8;q<80;q+=2)r('rgba(255,255,255,.35)',W/2+Math.cos(a)*q-q*.06,H/2+Math.sin(a)*q-q*.06,1+q*.13,1+q*.13);}}
-  for(let i=0;i<26;i++)r([WH,B,G,PK,K][i%5],(i*29+Math.sin(ms*.003+i)*5+W)%W,(i*17+ms*.035)%(H+6)-3,3,2);
-  art(['     kk     ','    kyyk    ','    kyyk    ','kkkkyyyykkkk','kyyyyyyyyyyk',' kyykyykyyk ','  kykyykyk  ','  kyyyyyyk  ',' kyyyyyyyyk ',' kyyykkyyyk ','kyykk  kkyyk','kkk      kkk'],W/2-6,H/2-7+Math.sin(ms*.008)*2);return;}
+ if(kind==='idle'){// waiting for you: one mystery capsule, breathing slowly. u is how far the dial has been turned: it starts to rock, never more than a pixel or two
+  r(NIGHT,0,0,W,H);const q=28,X=W/2+(u>0?Math.round(Math.sin(ms*.028)*Math.min(1.4,u*2)):0),Y0=H/2-2+Math.round(Math.sin(ms*.0018)*.9);
+  for(let j=-1;j<=1;j++){const e=17*Math.sqrt(1-(j/1.6)**2);r('#0a0b16',W/2-e,H-3+j,e*2,1);}
+  capsule(X,Y0,q,accent);ell(K,X,Y0,18.4,18.4);ell(WH,X,Y0,17.3,17.3);// the sticker, with an upright question mark so it always reads
+  ['...#######...','..#########..','.####...####.','####.....####','####.....####','.........####','........####.','.......####..','......####...','.....####....','.....####....','.....####....','.............','.............','.....####....','.....####....','.....####....'].forEach((z,b)=>[...z].forEach((g,a)=>{if(g==='#')r(K,X-6+a,Y0-8+b,1,1);}));return;}
+ if(kind==='out'){// here it comes: three arrows, lit one after another, down to the slide
+  r(NIGHT,0,0,W,H);for(let k=0;k<3;k++){const on=(Math.floor(ms/170)%4)===k,y=12+k*16;x.globalAlpha=on?1:.28;for(let i=0;i<=11;i++){r(accent,W/2-12+i,y+i,2,4);r(accent,W/2+11-i,y+i,2,4);}x.globalAlpha=1;}return;}
+ if(kind==='win'){// the album card is floating in front of this now, so it only keeps quiet company: slow level bars from edge to edge
+  r(NIGHT,0,0,W,H);const t=es(cl(u/.3));for(let i=0;i<14;i++){const v=(Math.sin(ms*.0031+i*1.7)+Math.sin(ms*.0019+i*2.9)+2)/4,h=Math.round(t*(8+v*40));x.globalAlpha=.42;r(accent,2+i*8,H-4-h,6,h);x.globalAlpha=.85;r(accent,2+i*8,H-6-h,6,1);x.globalAlpha=1;}return;}
  if(flip){x.setTransform(-1,0,0,1,W,0);}(F[kind]||F.parachute)(cl(u),ms,c);x.setTransform(1,0,0,1,0,0);}
 return{canvas:cv,names:NAMES,pick,draw,W,H};
 })();

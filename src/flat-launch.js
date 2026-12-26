@@ -308,7 +308,7 @@ function step(now,dt){const ph=st.phase,el=now-st.t0;
 const HOLD_=V(0,250,480);
 const UNSEEN=750,pFrom=new V3(),qFrom=new THREE.Quaternion(),qId=new THREE.Quaternion();
 // what the pixel screen shows, about 20 pictures a second
-function drawShow(now){const ph=st.phase,el=now-st.t0;let k='off',u=0;if(ph==='boot'){k='wake';u=Math.min(1,el/T.boot);}else if(ph==='show'){k=film;u=st.u;}else if(ph==='out'||(ph==='open'&&el<T.open*.5))k='out';else if(ph==='open'||ph==='done'||ph==='handoff')k='win';else if(lvl(.58,.92)>=1){k='idle';u=ph==='turn'?D.raw/TURN:0;}
+function drawShow(now){const ph=st.phase,el=now-st.t0;let k='off',u=0;if(ph==='boot'){k='wake';u=Math.min(1,el/T.boot);}else if(ph==='show'){k=film;u=st.u;}else if(ph==='out'||(ph==='open'&&el<T.open*.5))k='out';else if(ph==='open'||ph==='done'||ph==='handoff'){k='win';u=ph==='open'?Math.min(1,el/T.open*2-1):1;}else if(lvl(.58,.92)>=1){k='idle';u=ph==='turn'?D.raw/TURN:0;}
  if(k===showWas&&(k==='off'||now-showLast<48))return;showWas=k;showLast=now;window.RCShow.draw(k,u,now,'#'+hero.userData.tm.color.getHexString(),P().ac);showT.needsUpdate=true;lampS.intensity=k==='off'?0:.06;}
 // the launcher switches off like a CRT and uncovers the player, which starts the album on this same page
 let running=true;
