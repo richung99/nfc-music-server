@@ -231,15 +231,8 @@ function humInit(){if(!ac||hum)return;try{const g=ac.createGain();g.gain.value=0
  o1.frequency.value=120;o2.frequency.value=240;g1.gain.value=.6;g2.gain.value=.2;o1.connect(g1);g1.connect(g);o2.connect(g2);g2.connect(g);o1.start();o2.start();hum={g,o1,o2};}catch(e){}}
 function humTo(v,r=.08,f){if(!hum)return;const t=ac.currentTime;hum.g.gain.cancelScheduledValues(t);hum.g.gain.setValueAtTime(hum.g.gain.value,t);hum.g.gain.linearRampToValueAtTime(v,t+r);
  if(f){hum.o1.frequency.cancelScheduledValues(t);hum.o2.frequency.cancelScheduledValues(t);hum.o1.frequency.linearRampToValueAtTime(f,t+r);hum.o2.frequency.linearRampToValueAtTime(f*2,t+r);}}
-/* the machine says its own name when it comes on: the vocaloid voice, over a little run on a harp */
-let voiceRaw=null,voice=null,voiceBus=null;fetch('/retrochung_final_v4.wav').then(r=>r.ok?r.arrayBuffer():null).then(b=>{voiceRaw=b;}).catch(()=>{});
-async function voiceReady(){if(voice||!voiceRaw||!ac)return;const b=voiceRaw;voiceRaw=null;try{voice=await ac.decodeAudioData(b);}catch(e){}}
-function sayName(){try{if(!ac)return;const t=ac.currentTime+.12;voiceBus=ac.createGain();voiceBus.connect(ac.destination);
- if(voice){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=voice;g.gain.value=1.1;s.connect(g);g.connect(voiceBus);s.start(t);}
- [[2093,.65],[1318,.74],[2637,.83],[1760,.93],[2093,1.07],[1568,1.2],[1046,1.35]].forEach(([f,at])=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t+at);g.gain.linearRampToValueAtTime(.06,t+at+.02);g.gain.exponentialRampToValueAtTime(.001,t+at+.7);o.connect(g);g.connect(voiceBus);o.start(t+at);o.stop(t+at+.75);});}catch(e){}}
-const hushName=()=>{try{if(voiceBus){voiceBus.gain.setValueAtTime(voiceBus.gain.value,ac.currentTime);voiceBus.gain.linearRampToValueAtTime(0,ac.currentTime+.12);}}catch(e){}};
 /* ---------- input: the power hold, the dial, and the touch that unlocks sound ---------- */
-function gesture(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();}catch(e){}humInit();voiceReady();if(window.RC_primeAudio)window.RC_primeAudio();}
+function gesture(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();}catch(e){}humInit();if(window.RC_primeAudio)window.RC_primeAudio();}
 const held=new Map(),used=new Set();let hold=null;// a finger that completed one step has to lift before it counts again
 const useHeld=()=>held.forEach((t,id)=>used.add(id)),HOLD=3200;
 function evalHold(){let fresh=false;held.forEach((t,id)=>{if(!used.has(id))fresh=true;});
@@ -288,7 +281,7 @@ $('#lbed [data-a=pal]').onclick=e=>{e.stopPropagation();st.pal=(st.pal+1)%PAL.le
 const T={boot:2000,spin:1900,show:5600,out:2350,open:2100,done:2200};let spinFrom=0,spinTo=0,lastTick=-1,rollLast=0;
 const ease=t=>1-Math.pow(1-t,3),eio=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 let film='',showLast=0,showWas='';
-function powerOn(){useHeld();st.phase='boot';st.t0=performance.now();st.pw=1;hold=null;humTo(.05,.25,55);setTimeout(()=>humTo(.012,1.5),400);beep(220,.18,.06,'sawtooth');sayName();}
+function powerOn(){useHeld();st.phase='boot';st.t0=performance.now();st.pw=1;hold=null;humTo(.05,.25,55);setTimeout(()=>humTo(.012,1.5),400);beep(220,.18,.06,'sawtooth');sayName(ac);}
 // everything back in its place, then the drum goes looking for the album
 function begin(){st.phase='spin';st.t0=performance.now();st.u=0;st.tk=-1;st.rot=spinFrom=TI-st.L;spinTo=TI;lastTick=Math.round(spinFrom);hero.visible=false;reveal.visible=false;hero.quaternion.identity();hero.userData.top.position.set(0,0,0);hero.userData.top.rotation.set(0,0,0);
  capA.setColorAt(FIRST,hero.userData.tm.color);capA.instanceColor.needsUpdate=true;NODE.crank.rotation.z=0;NODE.wheel.rotation.y=0;dialReset();placeCaps(0,0,false);beep(520,.05);}
@@ -319,7 +312,7 @@ function drawShow(now){const ph=st.phase,el=now-st.t0;let k='off',u=0;if(ph==='b
  if(k===showWas&&(k==='off'||now-showLast<48))return;showWas=k;showLast=now;window.RCShow.draw(k,u,now,'#'+hero.userData.tm.color.getHexString(),P().ac);showT.needsUpdate=true;lampS.intensity=k==='off'?0:.06;}
 // the launcher switches off like a CRT and uncovers the player, which starts the album on this same page
 let running=true;
-function HANDOFF(){hushName();humTo(0,.35);beep(140,.3,.05,'sawtooth');showPlayer();$('#lp').classList.add('off');setTimeout(()=>{$('#lp').classList.add('rc-hidden');running=false;try{renderer.dispose();}catch(e){}},540);}
+function HANDOFF(){hushName(ac);humTo(0,.35);beep(140,.3,.05,'sawtooth');showPlayer();$('#lp').classList.add('off');setTimeout(()=>{$('#lp').classList.add('rc-hidden');running=false;try{renderer.dispose();}catch(e){}},540);}
 /* ---------- camera: wide while it is off, close once powered, chase the capsule, frame the tray ---------- */
 const cv=$('#c');
 // where the camera looks in each part of the run: target, distance, turn and tilt; it always stays in front of the machine

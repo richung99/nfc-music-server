@@ -121,9 +121,9 @@ document.addEventListener('pointercancel',e=>{if(e.pointerId!==GP.id)return;GP.i
 document.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('#gkey,#gpad')&&e.cancelable)e.preventDefault();},{passive:false});
 document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#gk,#gpad'))e.preventDefault();});
 /* ---------- play / favorites / saving ---------- */
-const go=u=>{if(window.__RC_NAV)window.__RC_NAV(u);else location.href=u;};
-function playMix(p){if(!p||!p.tracks||!p.tracks.length)return false;act('mix-play',p.name||p.id);try{sessionStorage.setItem('gachaPlaylist',JSON.stringify(p));}catch(e){if(!window.__RC_NAV)return false;}go(location.origin+'/play/gacha?skip=1');return true;}
-function playItem(a){if(!a||S.busy)return;tick(1700,.08,.04);if(a.mix){playMix(a.p);return;}setTimeout(()=>go(`${location.origin}/play/${encodeURIComponent(a.id)}?skip=1`),80);}
+const go=(u,name)=>{if(window.__RC_NAV)window.__RC_NAV(u);else bootGo(name,u,ac);};
+function playMix(p){if(!p||!p.tracks||!p.tracks.length)return false;act('mix-play',p.name||p.id);try{sessionStorage.setItem('gachaPlaylist',JSON.stringify(p));}catch(e){if(!window.__RC_NAV)return false;}go(location.origin+'/play/gacha?skip=1',p.name);return true;}
+function playItem(a){if(!a||S.busy)return;tick(1700,.08,.04);if(a.mix){playMix(a.p);return;}go(`${location.origin}/play/${encodeURIComponent(a.id)}?skip=1`,a.t);}
 async function fetchSaved(){try{const r=await fetch('/api/saved');if(r.ok)S.saved=await r.json();}catch(e){}}
 async function savePl(p){try{const r=await fetch('/api/saved',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});if(r.ok||r.status===409){await fetchSaved();return true;}}catch(e){}return false;}
 async function unsavePl(id){try{await fetch('/api/saved/'+encodeURIComponent(id),{method:'DELETE'});await fetchSaved();return true;}catch(e){return false;}}

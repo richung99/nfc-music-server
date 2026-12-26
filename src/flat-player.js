@@ -387,9 +387,10 @@ let _primed=false;
 function primeAudio(){if(_primed||album)return;_primed=true;audio.src=`${location.origin}/silent.mp3`;const p=audio.play();
  if(p&&p.then)p.then(()=>{audio.pause();audio.removeAttribute('src');audio.load();}).catch(()=>{_primed=false;});}
 async function init(){
- S.pal=lsGet('rc_pal',S.pal);applyPal(S.pal);loadBuddy();
- await loadAll();
- if(!(await loadAlbum()))return;
+ const own=!window.RC_DEFER_PLAYER;// opened from the library, not by the gacha machine
+ S.pal=lsGet('rc_pal',S.pal);applyPal(S.pal);if(own)bootResume();loadBuddy();
+ const [,ok]=await Promise.all([loadAll(),loadAlbum()]);if(own)bootDone();
+ if(!ok)return;
  document.title=`${album.title} - RETROCHUNG`;
  loopMode=0;loadTrack(0,false);startMusicPlayback();fetchCardLink();
 }
