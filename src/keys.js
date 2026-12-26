@@ -10,7 +10,7 @@ const KEYI={
  mix:'<circle cx="8.500" cy="12" r="6.500"/><circle class="f" cx="16" cy="12" r="5.500"/>',fav:'<path class="f" d="M12 1.500l3 7.300 7.800.6-6 5 1.900 7.600L12 17.900 5.300 22l1.900-7.600-6-5 7.800-.6z"/>',
  neu:'<circle class="f" cx="5" cy="19" r="3"/><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/>',ai:'<path d="M3 3h9l9.500 9.500-9 9L3 12z"/><circle class="f" cx="8" cy="8" r="1.700"/>',
  lib:'<path d="M4 3v18M10 3v18M15.500 3.500l5 17"/>',card:'<path d="M2 5h20v14H2z"/><path class="f" d="M6 9h5v6H6z"/>',bud:'<path class="f" fill-rule="evenodd" d="M3 5h18v14H3zM7 9v4h3V9zM14 9v4h3V9z"/>',
- bk:'<path class="f" d="M19 3v18L4 12z"/>',fw:'<path class="f" d="M5 3v18l15-9z"/>',pow:'<path d="M12 1v11M7 4.500a9 9 0 1 0 10 0"/>',x:'<path d="M4 4l16 16M20 4L4 20"/>',ok:'<path d="M3 12l6 7L21 4"/>'};
+ bk:'<path class="f" d="M19 3v18L4 12z"/>',fw:'<path class="f" d="M5 3v18l15-9z"/>',dial:'<path d="M20.500 9A9 9 0 1 0 21 12"/><path class="f" d="M23 3v8h-8z"/><path d="M12 7v10"/>',pow:'<path d="M12 1v11M7 4.500a9 9 0 1 0 10 0"/>',x:'<path d="M4 4l16 16M20 4L4 20"/>',ok:'<path d="M3 12l6 7L21 4"/>'};
 const keySym=i=>`<svg viewBox="0 0 24 24" aria-hidden="true">${KEYI[i]}</svg>`;
 // c: classes, i: symbol, t: label, at: extra attributes (id, data-a, disabled ...)
 const keyCap=(c,i,t,at='')=>`<button class="k ${c}" ${at}>${keySym(i)}<span>${t}</span></button>`;

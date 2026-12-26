@@ -257,7 +257,7 @@ function lgOpen(){LG.cur=null;if(!album||!album.tracks[currentTrack])return;
   albumId:parts[parts.length-2]||album.id||'',file:decodeURIComponent(parts[parts.length-1]||''),
   album:mix?(t.albumTitle||''):album.title,artist:t.artist||album._artist||'',track:t.title||'',
   n:currentTrack+1,of:album.tracks.length,how,shuf:shuffleOn?1:0,loop:loopMode,vol:P.vol,dev:LGDEV,pwa:pwa?1:0,
-  launch:window.RC_DEFER_PLAYER?'nfc':'web',who:window.RC_TOKEN||undefined,
+  launch:window.RC_DEFER_PLAYER?'nfc':'web',
   genre:album.genre||undefined,year:album.year?String(album.year):undefined,mood:mix?album.mood:undefined,setting:mix?album.setting:undefined,
   off:navigator.onLine===false?1:0,
   src:mix?'spin':album._from?'card':undefined,from:album._from&&album._from.name?String(album._from.name):undefined}};}

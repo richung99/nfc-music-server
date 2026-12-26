@@ -2,13 +2,13 @@
    The machine is a CAD model (static/gacha-machine.bin, made by tools/export-gacha-machine.py); everything that moves,
    lights up or shows an album is driven from here. The look is photographic: light and reflections come from a photographed
    shopping arcade (Poly Haven, CC0), the soft shade in the corners is baked into the model file, and a little bloom is added last.
-   Same sequence as the original arcade cabinet:
    1. the album tag opens this page; the machine is powered off
-   2. press and hold anywhere to power it on (this touch is also what lets the phone play sound)
-   3. insert the token: tap the token NFC card (Android), hold two fingers (iPhone), or hold click / space (desktop)
-   4. the drum finds the album, the crank turns, the pixel screen shows
-      the capsule on its way down (another little film each time, see flat-launch-show.js), and it rolls out of the flap and opens
-   5. the screen switches off like a CRT and the player takes over on this same page, so the music can start by itself */
+   2. press and hold (the key, or anywhere on the machine) to power it on; this touch is also what lets the phone play sound
+   3. the drum finds the album by itself and the camera moves in on the dial
+   4. you turn the dial: drag it round with a finger (or hold the key / space), one full turn through nine ratchet clicks
+   5. the pixel screen shows the capsule on its way down (another little film each time, see flat-launch-show.js),
+      and it rolls out of the flap and opens
+   6. the screen switches off like a CRT and the player takes over on this same page, so the music can start by itself */
 const $=s=>document.querySelector(s);
 const md=(a,n)=>((a%n)+n)%n;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}};
@@ -18,17 +18,9 @@ const ID=decodeURIComponent(rawId);
 // the player (flat-player.js) is already loaded underneath, waiting; this uncovers it and starts it
 function showPlayer(){$('#phone').classList.remove('rc-hidden');if(window.RC_startPlayer)window.RC_startPlayer();}
 const DIRECT=()=>{$('#lp').classList.add('rc-hidden');showPlayer();};
-const PAL=[
- {n:'BLUEPRINT',bg:'#0e1420',pn:'#172033',ln:'#27344f',tx:'#dbe6ff',dm:'#7283a8',ac:'#5b8cff',fg:'#06101f',lcd:'#8fe3ff',lb:'#050b14'},
- {n:'PHOSPHOR',bg:'#0d1411',pn:'#15201b',ln:'#254036',tx:'#d3f0dd',dm:'#6d927d',ac:'#4dffa0',fg:'#03160d',lcd:'#7dff9c',lb:'#040a06'},
- {n:'LILAC',bg:'#14101c',pn:'#1e1829',ln:'#352a4c',tx:'#e8defa',dm:'#8d7cb0',ac:'#b98cff',fg:'#14081f',lcd:'#e2c4ff',lb:'#0a0610'},
- {n:'LIME',bg:'#121410',pn:'#1c2018',ln:'#343c2b',tx:'#e6ecd8',dm:'#848e6e',ac:'#c9f23a',fg:'#141a02',lcd:'#dfff6a',lb:'#080a04'},
- {n:'ROSE',bg:'#1a1216',pn:'#261a21',ln:'#442b37',tx:'#f6dfe8',dm:'#a37888',ac:'#ff6fa8',fg:'#200612',lcd:'#ffb3d1',lb:'#0d0508'},
- {n:'ICE',bg:'#101214',pn:'#1a1d21',ln:'#2d3238',tx:'#e8ecef',dm:'#7f8891',ac:'#ffe066',fg:'#1a1500',lcd:'#e9f4ff',lb:'#07090b'}];
 const FONT="'LCD Serif','Songti SC','STSong','Noto Serif CJK SC','Source Han Serif SC','SimSun',serif",MONO="'Space Mono',ui-monospace,Menlo,monospace";
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h;};
-const st={pal:Math.min(PAL.length-1,Math.max(0,lsGet('rc_pal',0)|0)),phase:'idle',t0:0,rot:0,agit:0,u:0,tk:-1,L:12,pw:0,hold:0,token:''};
-const HASNFC='NDEFReader' in window,TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+const st={pal:Math.min(PAL.length-1,Math.max(0,lsGet('rc_pal',0)|0)),phase:'idle',t0:0,rot:0,agit:0,u:0,tk:-1,L:12,pw:0};
 let MB=null,AL=[],TI=0,N=1,FROM='';// FROM: owner's first name when the album came from someone else's card
 const elMsg=$('#msg');
 const say=t=>{elMsg.style.display='flex';elMsg.textContent=t;};
@@ -130,7 +122,6 @@ function redrawAlbum(i){const s=SC.get(i);if(s)drawStrip(s,i);const b=BC.get(i);
 function redrawAll(){SC.forEach((o,i)=>drawStrip(o,i));BC.forEach((o,i)=>drawBig(o,i));}
 /* ---------- LCD ---------- */
 const lc=document.createElement('canvas');lc.width=1024;lc.height=224;const lx=lc.getContext('2d'),ltex=new THREE.CanvasTexture(lc);ltex.colorSpace=THREE.SRGBColorSpace;ltex.anisotropy=ANI;
-const tokenHow=()=>nfcLive?'TAP YOUR TOKEN CARD':TOUCH?'HOLD TWO FINGERS':'HOLD CLICK OR SPACE';
 function lcdLevel(now){if(st.phase==='off'||st.phase==='idle')return 0;if(st.phase==='power')return st.pw<.82?0:(Math.random()<.45?.25:.8);
  if(st.phase==='boot'){const e=now-st.t0;return e<350?(Math.random()<.5?.2:1):1;}return 1;}
 function drawLCD(now){const p=P(),a=AL[TI],w=640,h=140;lx.setTransform(1.6,0,0,1.6,0,0);lx.globalAlpha=1;lx.fillStyle='#000';lx.fillRect(0,0,w,h);if(lcdLevel(now)>0){lx.fillStyle=p.lb;lx.fillRect(0,0,w,h);}
@@ -142,14 +133,14 @@ function drawLCD(now){const p=P(),a=AL[TI],w=640,h=140;lx.setTransform(1.6,0,0,1
   const ph=st.phase,el=now-st.t0;
   if(ph==='power'){hdr('RC-01','POWER');big('POWER '+String(Math.round(st.pw*100)).padStart(3,' ')+'%',54);bar(st.pw);}
   else if(ph==='boot'){hdr('RC-01','BOOT');big('SYSTEM CHECK',52);bar(Math.min(1,el/T.boot));}
-  else if(ph==='ready'){hdr('RC-01','READY');big('INSERT TOKEN',54);if(st.hold>0)bar(st.hold);else if(Math.floor(now/600)%2===0){lx.globalAlpha=.75*lv;lx.font=`700 23px ${FONT}`;lx.fillText(tokenHow(),22,122);}}
+  else if(ph==='turn'){hdr('RC-01','READY');big('TURN THE DIAL',54);if(D.raw>.02||Math.floor(now/600)%2===0)bar(D.raw/TURN);}
   else if(ph==='done'){hdr(FROM?('FROM '+FROM):'UNLOCKED',a.genre.slice(0,12));const t=a.title.toUpperCase().slice(0,22);big(t,fit(t));lx.globalAlpha=.72*lv;lx.font=`700 24px ${FONT}`;lx.fillText(a.artist.toUpperCase().slice(0,30),22,122);}
-  else{const cur=md(Math.round(st.rot),N);const txt={card:'TOKEN READ',spin:'SEEKING '+String(cur+1).padStart(2,'0')+'/'+String(N).padStart(2,'0'),crank:'DISPENSING',show:'IN TRANSIT',out:'COLLECT BELOW',open:'OPENING'}[ph]||'';
-   hdr(ph==='card'&&st.token?('HI '+st.token.toUpperCase()).slice(0,18):'RC-01','BUSY');big(txt,txt.length>10?52:58);bar(ph==='show'?st.u:Math.min(1,el/2500));}}
+  else{const cur=md(Math.round(st.rot),N);const txt={spin:'SEEKING '+String(cur+1).padStart(2,'0')+'/'+String(N).padStart(2,'0'),show:'IN TRANSIT',out:'COLLECT BELOW',open:'OPENING'}[ph]||'';
+   hdr('RC-01','BUSY');big(txt,txt.length>10?52:58);bar(ph==='show'?st.u:Math.min(1,el/2500));}}
  lx.globalAlpha=1;lx.fillStyle='rgba(0,0,0,.22)';for(let y=0;y<h;y+=3)lx.fillRect(0,y,w,1);ltex.needsUpdate=true;}
 const lcdMat=phy({color:0x020304,roughness:.09,clearcoat:1,clearcoatRoughness:.03,emissive:0xffffff,emissiveMap:ltex,emissiveIntensity:1.5});lcdMat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',NOSPOT);};
 /* ---------- the machine model ---------- */
-let cardM,wheel,pivots=[],hero,reveal;const root=new THREE.Group();scene.add(root);const NODE={};
+let wheel,pivots=[],hero,reveal;const root=new THREE.Group();scene.add(root);const NODE={};
 {const base=BASE,up=n=>n+(-n&3);
  for(const k in HD.pivots){const p=HD.pivots[k],g=new THREE.Group();g.position.copy(V(p[0],p[2],-p[1]));root.add(g);NODE[k]=g;}
  for(const m of HD.meshes){let at=base+m.at;const q=new Uint16Array(MB,at,m.v*3);at+=up(m.v*6);const nr=new Int8Array(MB,at,m.v*3);at+=up(m.v*3);const ix=new Uint16Array(MB,at,m.i);at+=up(m.i*2);
@@ -191,8 +182,6 @@ const showM=phy({color:0x020203,roughness:.12,clearcoat:1,clearcoatRoughness:.04
 showM.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  {vec2 sp=vEmissiveMapUv*vec2(${window.RCShow.W}.,${window.RCShow.H}.);vec2 sg=abs(fract(sp)-.5);float w=fwidth(sp.x);totalEmissiveRadiance*=mix(1.-.5*smoothstep(.36,.5,max(sg.x,sg.y)),.82,smoothstep(.1,.28,w));}`).replace('#include <opaque_fragment>',NOSPOT);};
 {const f=new THREE.Mesh(new THREE.PlaneGeometry(447/500,267/500),showM);f.position.copy(V(0,408,279.2));root.add(f);}
-cardM=new THREE.Mesh(new THREE.BoxGeometry(86/500,54/500,.004),phy({color:0x5b8cff,roughness:.35,clearcoat:.6}));cardM.visible=false;cardM.castShadow=true;root.add(cardM);
-const padW=V(-200,690,284),cardFrom=V(-620,560,900);
 wheel=NODE.drum;const AR=189/500;
 for(let j=0;j<12;j++){const pv=new THREE.Group();wheel.add(pv);const tg=new THREE.Group();pv.add(tg);const fm=phy({map:stripTex(md(TI-st.L+j-5,N)),roughness:.6,clearcoat:.15,clearcoatRoughness:.3,emissive:0xffffff,emissiveIntensity:0});
  fm.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight-=reflectedLight.directSpecular*.95;\n#include <opaque_fragment>');};
@@ -207,7 +196,7 @@ hero=makeCapsule(CR);hero.visible=false;root.add(hero);hero.traverse(m=>{if(m.is
 reveal=new THREE.Mesh(new THREE.BoxGeometry(.42,.55,.012),[M.dark,M.dark,M.dark,M.dark,phy({map:bigTex(TI),roughness:.36,clearcoat:0,emissive:0xffffff,emissiveMap:bigTex(TI),emissiveIntensity:.35}),M.dark]);reveal.material[4].onBeforeCompile=pivots[0].fm.onBeforeCompile;reveal.visible=false;reveal.castShadow=true;root.add(reveal);
 // printed instruction label on the door
 {const c=document.createElement('canvas');c.width=620;c.height=460;const x=c.getContext('2d');x.fillStyle='#efe9da';x.fillRect(0,0,620,460);x.fillStyle='#8f1812';x.fillRect(0,0,620,92);x.fillStyle='#efe9da';x.font="700 50px 'Space Mono',monospace";x.textBaseline='middle';x.fillText('HOW TO PLAY',32,48);
- x.fillStyle='#23211d';[['1','TAP YOUR CARD'],['2','WATCH THE SCREEN'],['3','TAKE THE CAPSULE']].forEach((q,i)=>{const y=146+i*72;x.beginPath();x.arc(58,y,25,0,7);x.fill();x.fillStyle='#efe9da';x.font="700 32px 'Space Mono',monospace";x.textAlign='center';x.fillText(q[0],58,y+2);x.textAlign='left';x.fillStyle='#23211d';x.font="700 34px 'Space Mono',monospace";x.fillText(q[1],104,y+2);});
+ x.fillStyle='#23211d';[['1','TAP YOUR CARD'],['2','TURN THE DIAL'],['3','TAKE THE CAPSULE']].forEach((q,i)=>{const y=146+i*72;x.beginPath();x.arc(58,y,25,0,7);x.fill();x.fillStyle='#efe9da';x.font="700 32px 'Space Mono',monospace";x.textAlign='center';x.fillText(q[0],58,y+2);x.textAlign='left';x.fillStyle='#23211d';x.font="700 34px 'Space Mono',monospace";x.fillText(q[1],104,y+2);});
  x.font="22px 'Space Mono',monospace";x.fillText('MODEL RC-01   SER. NO. 000157',32,362);for(let i=0,X=32;X<560;i++){const w=2+((i*7919)%5);if(i%2)x.fillRect(X,384,w,48);X+=w+1;}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=ANI;const l=new THREE.Mesh(new THREE.PlaneGeometry(128/500,95/500),phy({map:t,roughness:.45,clearcoat:.5,clearcoatRoughness:.2,polygonOffset:true,polygonOffsetFactor:-2}));l.position.copy(V(192,158,272.4));l.receiveShadow=true;root.add(l);}
 
@@ -221,10 +210,8 @@ reveal=new THREE.Mesh(new THREE.BoxGeometry(.42,.55,.012),[M.dark,M.dark,M.dark,
 /* ---------- palette ---------- */
 function applyPal(){const p=P(),s=$('#lp').style;s.setProperty('--bg',p.bg);s.setProperty('--pn',p.pn);s.setProperty('--ln',p.ln);s.setProperty('--tx',p.tx);s.setProperty('--dm',p.dm);s.setProperty('--ac',p.ac);s.setProperty('--acfg',p.fg);
  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=p.bg;
- {const h={};_c1.set(p.ac).getHSL(h,THREE.SRGBColorSpace);M.body.color.setHSL(h.h,Math.min(.62,h.s*.62),.24,THREE.SRGBColorSpace);}applyPower();cardM.material.color.set(p.ac);
- hero.userData.tm.color.setHSL(AL[TI].hue/360,.72,.42,THREE.SRGBColorSpace);redrawAll();document.querySelectorAll('#pals button').forEach((b,i)=>b.classList.toggle('on',i===st.pal));}
-$('#pals').innerHTML=PAL.map((p,i)=>`<button data-i="${i}" style="background:${p.ac}" aria-label="${p.n}"></button>`).join('');
-$('#pals').onclick=e=>{const b=e.target.closest('button');if(b){st.pal=+b.dataset.i;lsSet('rc_pal',st.pal);applyPal();}};
+ {const h={};_c1.set(p.ac).getHSL(h,THREE.SRGBColorSpace);M.body.color.setHSL(h.h,Math.min(.62,h.s*.62),.24,THREE.SRGBColorSpace);}applyPower();
+ hero.userData.tm.color.setHSL(AL[TI].hue/360,.72,.42,THREE.SRGBColorSpace);redrawAll();}
 /* ---------- power: the lights come on in three groups (panel, drum, rail + tray) ---------- */
 const _c1=new THREE.Color(),_c2=new THREE.Color(),_c3=new THREE.Color(0xfff3e2),_c4=new THREE.Color();
 const lvl=(a,b)=>Math.min(1,Math.max(0,(st.pw-a)/(b-a)));
@@ -247,60 +234,67 @@ function humInit(){if(!ac||hum)return;try{const g=ac.createGain();g.gain.value=0
  o1.frequency.value=120;o2.frequency.value=240;g1.gain.value=.6;g2.gain.value=.2;o1.connect(g1);g1.connect(g);o2.connect(g2);g2.connect(g);o1.start();o2.start();hum={g,o1,o2};}catch(e){}}
 function humTo(v,r=.08,f){if(!hum)return;const t=ac.currentTime;hum.g.gain.cancelScheduledValues(t);hum.g.gain.setValueAtTime(hum.g.gain.value,t);hum.g.gain.linearRampToValueAtTime(v,t+r);
  if(f){hum.o1.frequency.cancelScheduledValues(t);hum.o2.frequency.cancelScheduledValues(t);hum.o1.frequency.linearRampToValueAtTime(f,t+r);hum.o2.frequency.linearRampToValueAtTime(f*2,t+r);}}
-/* ---------- input: holds, the token, and the touch that unlocks sound ---------- */
-let nfcTried=false,nfcLive=false;
-// Android Chrome: listen for the token card (an NFC text record "rc:user:<name>", same as the original arcade).
-// scan() has to start inside a touch, so it starts on the first one.
-function startNFC(){if(!HASNFC||nfcTried)return;nfcTried=true;
- try{const rd=new NDEFReader();rd.onreading=({message})=>{for(const rec of message.records){if(rec.recordType!=='text')continue;const tx=new TextDecoder(rec.encoding||'utf-8').decode(rec.data);if(tx.startsWith('rc:user:'))token(tx.slice(8));}};
-  rd.scan().then(()=>{nfcLive=true;hintFor();}).catch(()=>{});}catch(e){}}
-function gesture(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();}catch(e){}humInit();if(window.RC_primeAudio)window.RC_primeAudio();startNFC();}
+/* ---------- input: the power hold, the dial, and the touch that unlocks sound ---------- */
+function gesture(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();}catch(e){}humInit();if(window.RC_primeAudio)window.RC_primeAudio();}
 const held=new Map(),used=new Set();let hold=null;// a finger that completed one step has to lift before it counts again
-const useHeld=()=>held.forEach((t,id)=>used.add(id));const HOLD={power:3200,token:1500};
-function wantHold(){let fresh=0;held.forEach((t,id)=>{if(!used.has(id))fresh++;});if(st.phase==='off'||st.phase==='power')return fresh?'power':null;
- if(st.phase==='ready'){if(held.has('key')&&!used.has('key'))return'token';let touches=0,mouse=false;held.forEach((t,id)=>{if(used.has(id))return;if(t==='mouse'||t==='pen')mouse=true;else touches++;});return(mouse||touches>=2)?'token':null;}return null;}
-function evalHold(){const k=wantHold();if(k&&(!hold||hold.kind!==k)){hold={kind:k,t0:performance.now()};if(k==='power')st.phase='power';}
- else if(!k&&hold){if(hold.kind==='power'&&st.phase==='power'){st.phase='off';humTo(0,.4,120);hintFor();}hold=null;st.hold=0;}}
-const stage=$('#stage');
-stage.addEventListener('pointerdown',e=>{held.set(e.pointerId,e.pointerType);gesture();evalHold();});
-const lift=e=>{used.delete(e.pointerId);if(held.delete(e.pointerId))evalHold();};
+const useHeld=()=>held.forEach((t,id)=>used.add(id)),HOLD=3200;
+function evalHold(){let fresh=false;held.forEach((t,id)=>{if(!used.has(id))fresh=true;});
+ if((st.phase==='off'||st.phase==='power')&&fresh){if(!hold){hold={t0:performance.now()};st.phase='power';}}
+ else if(hold){hold=null;if(st.phase==='power'){st.phase='off';humTo(0,.4,120);}}}
+/* The dial. raw is how far it has really turned (0..one turn), want is where the finger has pulled it, n is the last tooth it
+   clicked past. It has some weight (it can only follow so fast), a spring in every tooth, and a pawl: it never turns back past one. */
+const TURN=Math.PI*2,TEETH=9,TOOTH=TURN/TEETH,D={raw:0,want:0,n:0,shown:0,speed:0,idle:0,grab:null};
+const dialReset=()=>{D.raw=D.want=D.n=D.shown=D.speed=D.idle=0;D.grab=null;};
+const stage=$('#stage'),dp=new V3();
+// finger position as an angle round the dial, clockwise; null when it is too close to the middle to tell
+function dialAngle(e){const b=stage.getBoundingClientRect();NODE.crank.getWorldPosition(dp).project(cam);const x=e.clientX-b.left-(dp.x+1)/2*b.width,y=e.clientY-b.top-(1-dp.y)/2*b.height;return Math.hypot(x,y)<16?null:Math.atan2(y,x);}
+function dialMove(e){if(st.phase!=='turn'||!held.has(e.pointerId)||(D.grab&&D.grab.id!==e.pointerId))return;const a=dialAngle(e);if(a==null){D.grab=null;return;}
+ if(D.grab)D.want=Math.min(TURN,Math.max(D.n*TOOTH-.1,D.want+Math.atan2(Math.sin(a-D.grab.a),Math.cos(a-D.grab.a))));D.grab={id:e.pointerId,a};D.idle=0;}
+function dialStep(dt,now){let key=false;held.forEach((t,id)=>{if(t==='key'&&!used.has(id))key=true;});if(key){D.want=Math.min(TURN,Math.max(D.want,D.raw)+4*dt);D.idle=0;}
+ const was=D.raw,base=D.n*TOOTH;
+ if(!key&&!D.grab)D.want=D.raw-base>TOOTH*.7?base+TOOTH:base; // let go between teeth: it falls back into the last one, or over into the next
+ const d=D.want-D.raw,m=(key||D.grab?7.5:4)*dt;D.raw+=Math.max(-m,Math.min(m,d));
+ while(D.n<TEETH&&D.raw>=(D.n+1)*TOOTH-1e-4){D.n++;const last=D.n===TEETH;beep(last?95:150+(D.n%2)*30,last?.16:.05,.08,'square');beep(last?520:900,last?.05:.012,.035);try{navigator.vibrate&&navigator.vibrate(last?40:12);}catch(e){}}
+ D.speed+=(Math.abs(D.raw-was)/Math.max(dt,.001)-D.speed)*Math.min(1,dt*6);D.idle+=dt;
+ const q=D.raw/TOOTH-D.n;let see=D.raw;if(q>0&&D.n<TEETH)see=(D.n+q*(.5+.5*q*q))*TOOTH;
+ // left alone it gives itself a little nudge now and then
+ const w=D.idle>1.1?(D.idle-1.1)%2.4:9;if(w<.5&&D.n<TEETH)see+=Math.sin(w/.5*Math.PI)*.2;
+ D.shown+=(see-D.shown)*Math.min(1,dt*32);NODE.crank.rotation.z=-D.shown;NODE.wheel.rotation.y=-D.raw/TEETH;const stir=Math.min(1,D.speed/3.2);placeCaps(stir>.03?stir:0,now,false);
+ return D.n===TEETH&&Math.abs(D.shown-TURN)<.03;}
+stage.addEventListener('pointerdown',e=>{held.set(e.pointerId,'touch');try{stage.setPointerCapture(e.pointerId);}catch(x){}gesture();evalHold();if(!D.grab)dialMove(e);});
+stage.addEventListener('pointermove',dialMove);
+const lift=e=>{used.delete(e.pointerId);if(D.grab&&D.grab.id===e.pointerId)D.grab=null;if(held.delete(e.pointerId))evalHold();};
 addEventListener('pointerup',e=>{gesture();lift(e);});addEventListener('pointercancel',lift);
-addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat)return;e.preventDefault();held.set('key','key');gesture();evalHold();});
-addEventListener('keyup',e=>{if(e.code!=='Space')return;used.delete('key');held.delete('key');evalHold();});
-stage.addEventListener('contextmenu',e=>e.preventDefault());
-const rc=$('#ring'),rx=rc.getContext('2d');let ringShown=-1;
-function drawRing(f){const q=Math.round(f*200);if(q===ringShown)return;ringShown=q;rx.clearRect(0,0,240,240);if(f<=0)return;const ac_=P().ac;
- rx.lineWidth=8;rx.strokeStyle=ac_;rx.globalAlpha=.22;rx.beginPath();rx.arc(120,120,96,0,7);rx.stroke();rx.globalAlpha=1;rx.shadowColor=ac_;rx.shadowBlur=18;
- rx.beginPath();rx.arc(120,120,96,-Math.PI/2,-Math.PI/2+Math.PI*2*f);rx.stroke();rx.shadowBlur=0;rx.fillStyle=ac_;rx.globalAlpha=f;rx.beginPath();rx.arc(120,120,10,0,7);rx.fill();rx.globalAlpha=1;}
-const hintEl=$('#hint');
-function setHint(a,b){hintEl.innerHTML=a?`<span>${a}${b?`<small>${b}</small>`:''}</span>`:'';hintEl.classList.toggle('on',!!a);}
-function hintFor(){const ph=st.phase;
- if(ph==='off'||ph==='idle')setHint('HOLD TO POWER ON','PRESS AND HOLD ANYWHERE ON THE MACHINE');
- else if(ph==='power')setHint('POWERING UP','KEEP HOLDING');
- else if(ph==='ready')setHint('INSERT TOKEN',nfcLive?'TAP YOUR TOKEN CARD'+(TOUCH?' · OR HOLD TWO FINGERS':''):TOUCH?'HOLD TWO FINGERS ON THE SCREEN':'HOLD CLICK OR SPACE');
- else setHint('','');}
+addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat)return;e.preventDefault();held.set('space','key');gesture();evalHold();});
+addEventListener('keyup',e=>{if(e.code!=='Space')return;e.preventDefault();used.delete('space');if(held.delete('space'))evalHold();});
+$('#lp').addEventListener('contextmenu',e=>e.preventDefault());
+/* the row of keys: the wide one is always the next thing to do, and fills up as you do it */
+$('#lbed').innerHTML=keyCap('d','lib','library','id="klib"')+'<button class="k w4 hk" id="kgo"></button>'+keyCol();
+const kgo=$('#kgo');let mode='',downMode='',fill=-1;
+function keyStep(){const ph=st.phase,m=ph==='off'||ph==='power'||ph==='idle'?'power':ph==='turn'?'turn':'skip';
+ if(m!==mode){mode=m;fill=-1;kgo.classList.toggle('run',m==='skip');kgo.innerHTML='<i></i>'+keySym({power:'pow',turn:'dial',skip:'next'}[m])+`<span>${{power:'hold to power on',turn:'turn the dial',skip:'skip'}[m]}</span>`;}
+ const f=m==='power'?st.pw:m==='turn'?D.raw/TURN:0;if(f!==fill){fill=f;kgo.firstChild.style.width=(f*100).toFixed(1)+'%';}}
+kgo.addEventListener('pointerdown',e=>{downMode=mode;if(mode==='skip')return;held.set(e.pointerId,'key');gesture();evalHold();});
+// only a press that began on "skip" skips: a finger still down from turning the dial does not
+kgo.addEventListener('click',e=>{if(mode==='skip'&&(downMode==='skip'||!e.detail)&&st.phase!=='handoff'){gesture();st.phase='handoff';HANDOFF();}});
+$('#klib').onclick=()=>{location.href='/';};
+// the player underneath listens for the same key, so it stops here
+$('#lbed [data-a=pal]').onclick=e=>{e.stopPropagation();st.pal=(st.pal+1)%PAL.length;lsSet('rc_pal',st.pal);applyPal();};
 /* ---------- run sequence ---------- */
-const T={boot:1200,card:700,spin:1900,crank:1700,show:5600,out:1500,open:2100,done:2200};let spinFrom=0,spinTo=0,lastTick=-1,rollLast=0;
+const T={boot:1200,spin:1900,show:5600,out:1500,open:2100,done:2200};let spinFrom=0,spinTo=0,lastTick=-1,rollLast=0;
 const ease=t=>1-Math.pow(1-t,3),eio=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-const tmpq=new THREE.Quaternion(),ax=new V3(),prevP=new V3();let clicks=0,film='',showLast=0,showWas='';
+const tmpq=new THREE.Quaternion(),ax=new V3(),prevP=new V3();let film='',showLast=0,showWas='';
 // turn the capsule by as much as it moved, so it rolls instead of sliding
 function rollBy(){ax.subVectors(hero.position,prevP);const d=ax.length();if(d>1e-6){ax.set(ax.z,0,-ax.x);if(ax.lengthSq()>1e-12){ax.normalize();tmpq.setFromAxisAngle(ax,d/CR);hero.quaternion.premultiply(tmpq);}}prevP.copy(hero.position);}
-function powerOn(){useHeld();st.phase='boot';st.t0=performance.now();st.pw=1;hold=null;st.hold=0;humTo(.05,.25,55);setTimeout(()=>humTo(.012,1.5),400);beep(220,.18,.06,'sawtooth');$('#sub').textContent='BOOTING';hintFor();}
-function toReady(){st.phase='ready';st.t0=performance.now();hero.visible=false;reveal.visible=false;cardM.visible=false;NODE.crank.rotation.z=0;NODE.wheel.rotation.y=0;flapA=flapV=0;placeCaps(0,0,false);$('#sub').textContent='INSERT TOKEN';hintFor();evalHold();}
-function token(name){if(st.phase!=='ready')return;useHeld();st.token=name&&name!=='hold'?String(name).slice(0,12):'';window.RC_TOKEN=st.token||undefined;hold=null;st.hold=0;begin();}
-function begin(){hintFor();st.phase='card';st.t0=performance.now();st.u=0;st.agit=0;st.tk=-1;st.rot=TI-st.L;cardM.visible=true;hero.visible=false;reveal.visible=false;hero.quaternion.identity();capA.setColorAt(FIRST,hero.userData.tm.color);capA.instanceColor.needsUpdate=true;
- hero.userData.top.position.y=0;hero.userData.top.rotation.z=0;beep(880,.08);setTimeout(()=>beep(1320,.14),90);$('#sub').textContent='TOKEN READ';hintFor();}
-function step(now){const ph=st.phase,el=now-st.t0;
- if(ph==='boot'){if(el>=T.boot)toReady();}
- else if(ph==='card'){const f=Math.min(1,el/T.card),e=ease(f);cardM.position.lerpVectors(cardFrom,padW,e);cardM.position.y+=Math.sin(f*Math.PI)*.12;cardM.rotation.set(-(1-e)*.5,(1-e)*.9,(1-e)*.3);
-  if(f>=1){st.phase='spin';st.t0=now;beep(520,.05);spinFrom=st.rot;spinTo=TI;lastTick=Math.round(spinFrom);}}
+function powerOn(){useHeld();st.phase='boot';st.t0=performance.now();st.pw=1;hold=null;humTo(.05,.25,55);setTimeout(()=>humTo(.012,1.5),400);beep(220,.18,.06,'sawtooth');}
+// everything back in its place, then the drum goes looking for the album
+function begin(){st.phase='spin';st.t0=performance.now();st.u=0;st.tk=-1;st.rot=spinFrom=TI-st.L;spinTo=TI;lastTick=Math.round(spinFrom);hero.visible=false;reveal.visible=false;hero.quaternion.identity();hero.userData.top.position.set(0,0,0);hero.userData.top.rotation.set(0,0,0);
+ capA.setColorAt(FIRST,hero.userData.tm.color);capA.instanceColor.needsUpdate=true;NODE.crank.rotation.z=0;NODE.wheel.rotation.y=0;flapA=flapV=0;dialReset();placeCaps(0,0,false);beep(520,.05);}
+function step(now,dt){const ph=st.phase,el=now-st.t0;
+ if(ph==='boot'){if(el>=T.boot)begin();}
  else if(ph==='spin'){const f=Math.min(1,el/T.spin);st.rot=spinFrom+(spinTo-spinFrom)*ease(f);const ri=Math.round(st.rot);if(ri!==lastTick){lastTick=ri;beep(1100+(md(ri,12))*40,.025,.03);}
-  if(f>=1){st.rot=TI;st.phase='crank';st.t0=now;clicks=0;cardM.visible=false;}}
- else if(ph==='crank'){// one full turn of the crank, through its ratchet, brings the next pocket of the wheel over the outlet
-  const f=Math.min(1,Math.max(0,(el-150)/(T.crank-300))),n=9,k=f*n,i=Math.floor(k),q=Math.min(1,(k-i)*1.7),g=Math.min(1,(i+q*q*(3-2*q))/n);
-  NODE.crank.rotation.z=-g*Math.PI*2;NODE.wheel.rotation.y=-g*Math.PI*2/9;placeCaps(Math.sin(f*Math.PI),now,false);
-  if(i!==clicks&&i<=n){clicks=i;beep(150+(i%2)*30,.05,.07,'square');beep(900,.012,.03);}
-  if(f>=1){placeCaps(0,now,true);st.phase='show';st.t0=now;film=window.RCShow.pick();st.u=0;st.tk=-1;beep(220,.1,.07,'triangle');}}
+  if(f>=1){st.rot=TI;st.phase='turn';st.t0=now;beep(880,.06);}}
+ else if(ph==='turn'){if(dialStep(dt,now)){D.grab=null;useHeld();placeCaps(0,now,true);st.phase='show';st.t0=now;film=window.RCShow.pick();st.u=0;st.tk=-1;beep(220,.1,.07,'triangle');}}
  else if(ph==='show'){// out of sight inside the machine; the pixel screen tells how it gets down
   st.u=Math.min(1,el/T.show);const tk=Math.floor(st.u*26);if(tk!==st.tk){st.tk=tk;beep(420+((tk*53)%7)*90,.045,.022);}
   if(st.u>=1){st.phase='out';st.t0=now;st.clunk=0;hero.visible=true;hero.scale.setScalar(1);outAt(0,hero.position);prevP.copy(hero.position);hero.quaternion.copy(capQ[FIRST]);beep(150,.12,.09,'triangle');}}
@@ -312,7 +306,7 @@ function step(now){const ph=st.phase,el=now-st.t0;
   hero.position.set(0,REST.y+Math.pow(l,1.5)*(HOLD_.y-REST.y),REST.z+ease(Math.min(1,l*1.5))*(HOLD_.z-REST.z));hero.quaternion.slerpQuaternions(qFrom,qId,l);hero.userData.top.position.y=a*.12;hero.userData.top.position.z=-a*.05;hero.userData.top.rotation.x=-a*.7;
   if(f>.46&&!st.pop){st.pop=1;beep(330,.06,.07,'square');}
   reveal.visible=b>0;if(b>0){reveal.scale.setScalar(.1+.9*Math.pow(e2,2));reveal.position.set(0,HOLD_.y+.04+e2*.4,HOLD_.z+e2*.04);reveal.rotation.y=(1-e2)*2.2;}
-  if(f>=1){st.pop=0;st.phase='done';st.t0=now;$('#sub').textContent=FROM?'FROM '+FROM:'UNLOCKED';beep(990,.1);setTimeout(()=>beep(1480,.18),110);}}
+  if(f>=1){st.pop=0;st.phase='done';st.t0=now;beep(990,.1);setTimeout(()=>beep(1480,.18),110);}}
  else if(ph==='done'){const t=el/600;reveal.position.y=HOLD_.y+.44+Math.sin(t)*.01;reveal.rotation.y=Math.sin(el/1100)*.14;if(el>=T.done){st.phase='handoff';HANDOFF();}}}
 const HOLD_=V(0,250,480);
 const qFrom=new THREE.Quaternion(),qId=new THREE.Quaternion();
@@ -325,7 +319,7 @@ function HANDOFF(){humTo(0,.35);beep(140,.3,.05,'sawtooth');showPlayer();$('#lp'
 /* ---------- camera: wide while it is off, close once powered, chase the capsule, frame the tray ---------- */
 const cv=$('#c');
 // where the camera looks in each part of the run: target, distance, turn and tilt; it always stays in front of the machine
-const VIEW={off:[0,1.72,0,7.3,.52,1.44],top:[0,2.2,.1,4.75,.13,1.43],crank:[0,1.78,.3,3.5,-.22,1.36],show:[0,.76,.4,2.85,.2,1.42],out:[0,.5,.5,2.35,-.3,1.25],open:[0,.74,.85,2.3,.08,1.36]};
+const VIEW={off:[0,1.72,0,7.3,.52,1.44],top:[0,2.2,.1,4.75,.13,1.43],turn:[0,1.45,.35,2.32,-.08,1.41],show:[0,.76,.4,2.85,.2,1.42],out:[0,.5,.5,2.35,-.3,1.25],open:[0,.74,.85,2.3,.08,1.36]};
 const orb={tgt:new V3(0,1.72,0),r:7.3,th:.52,ph:1.44};
 /* ---------- the camera: bloom round the lamps, film curve, soft vignette and a trace of grain ---------- */
 const POST=(()=>{const mk=(w,h,o={})=>new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,...o}),A=mk(2,2,{samples:4}),B=mk(2,2),C=mk(2,2),D=mk(2,2),E=mk(2,2),q=new THREE.Mesh(new THREE.PlaneGeometry(2,2)),sc=new THREE.Scene(),oc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);q.frustumCulled=false;sc.add(q);
@@ -344,20 +338,20 @@ function resize(){renderer.setPixelRatio(DPR);const s=$('#stage');renderer.setSi
 addEventListener('resize',resize);
 let pn=0;
 function frame(now){if(!running)return;const dt=Math.min(.1,(now-pn)/1000||.016);pn=now;if(document.hidden){requestAnimationFrame(frame);return;}
- if(hold){const f=Math.max(0,Math.min(1,(now-hold.t0)/HOLD[hold.kind]));if(hold.kind==='power'){st.pw=f;humTo(Math.pow(f,2.5)*.03,.08,120+f*8);if(f>=1)powerOn();}else{st.hold=f;if(f>=1)token('hold');}drawRing(hold?f:0);}
- else{drawRing(0);if(st.phase==='off'&&st.pw>0)st.pw=Math.max(0,st.pw-dt*2.5);}
+ if(hold){const f=Math.max(0,Math.min(1,(now-hold.t0)/HOLD));st.pw=f;humTo(Math.pow(f,2.5)*.03,.08,120+f*8);if(f>=1)powerOn();}
+ else if(st.phase==='off'&&st.pw>0)st.pw=Math.max(0,st.pw-dt*2.5);
  // the machine trembles as it powers up
  if(st.phase==='power'&&st.pw>.2){const j=(st.pw-.2)*.008;root.position.set((Math.random()-.5)*j,0,(Math.random()-.5)*j*.6);}else root.position.set(0,0,0);
- step(now);const ph=st.phase,dark=ph==='off'||ph==='power'||ph==='idle';
+ step(now,dt);const ph=st.phase,dark=ph==='off'||ph==='power'||ph==='idle';
  let g=dark?VIEW.off:VIEW[ph==='done'||ph==='handoff'?'open':ph]||VIEW.top;if(ph==='show')g=[g[0],g[1],g[2],g[3]-st.u*.25,g[4]-st.u*.32,g[5]];
  // narrow or short screens step back until the machine fits
  const fitR=Math.max(1,.62/cam.aspect),k=1-Math.exp(-dt*(dark||ph==='boot'?1.9:ph==='show'?3:ph==='open'?3.4:4.2));
  orb.tgt.x+=(g[0]-orb.tgt.x)*k;orb.tgt.y+=(g[1]-orb.tgt.y)*k;orb.tgt.z+=(g[2]-orb.tgt.z)*k;orb.r+=(g[3]*fitR-orb.r)*k;orb.th+=(g[4]-orb.th)*k;orb.ph+=(g[5]-orb.ph)*k;
  cam.position.set(orb.tgt.x+orb.r*Math.sin(orb.ph)*Math.sin(orb.th),orb.tgt.y+orb.r*Math.cos(orb.ph),orb.tgt.z+orb.r*Math.sin(orb.ph)*Math.cos(orb.th));cam.lookAt(orb.tgt);
- flapStep(Math.min(.033,dt));applyPower();updateWheel();drawShow(now);if(ph==='ready'){_c1.setScalar(2.2);M.litA.color.lerp(_c1,.35+.35*Math.sin(now/250));}
+ flapStep(Math.min(.033,dt));applyPower();updateWheel();drawShow(now);keyStep();
  drawLCD(now);paint(now,dt);requestAnimationFrame(frame);}
-placeCaps(0,0,false);applyPal();resize();
-(document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,900))]):Promise.resolve()).then(()=>{redrawAll();st.rot=TI-st.L;st.phase='off';hintFor();evalHold();});
+placeCaps(0,0,false);$('#sub').textContent=FROM?'from '+FROM:'card';applyPal();resize();
+(document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,900))]):Promise.resolve()).then(()=>{redrawAll();st.rot=TI-st.L;st.phase='off';evalHold();});
 requestAnimationFrame(frame);
-window.__launch={st,T,begin,token,powerOn,toReady,get N(){return N;},reveal,cardM,THREE,scene,root,cam,orb,VIEW,CR,hero,get film(){return film;},set film(v){film=v;},M,NODE,renderer,draw:frame,stop(){running=false;}};
+window.__launch={st,T,D,begin,powerOn,dialAngle,get N(){return N;},reveal,THREE,scene,root,cam,orb,VIEW,CR,hero,get film(){return film;},set film(v){film=v;},M,NODE,renderer,draw:frame,stop(){running=false;}};
 }

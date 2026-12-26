@@ -3,7 +3,7 @@
 @font-face{font-family:RCK;font-weight:500;src:url(/fonts/keys-500.woff2) format('woff2');font-display:swap}
 @font-face{font-family:RCK;font-weight:600;src:url(/fonts/keys-600.woff2) format('woff2');font-display:swap}
 html,body{font-family:RCK,system-ui,sans-serif}
-#phone{--w:min(100vw,460px);--m:16px;--g:10px;--u:calc((var(--w) - 46px)/6);--u2:calc(var(--u)*2 + 2px);max-width:460px;background-image:none;
+#phone,#lp{--w:min(100vw,460px);--m:16px;--g:10px;--u:calc((var(--w) - 46px)/6);--u2:calc(var(--u)*2 + 2px);max-width:460px;background-image:none;
  --k0:color-mix(in srgb,var(--bg) 55%,#000);--k1:color-mix(in srgb,var(--bg) 84%,var(--tx));--k2:color-mix(in srgb,var(--bg) 70%,var(--tx));--k3:color-mix(in srgb,var(--bg) 6%,var(--tx));--kd:color-mix(in srgb,var(--tx) 62%,var(--bg))}
 #phone::after{display:none}
 #app{height:100%;min-height:0;padding:0;overflow:hidden}
