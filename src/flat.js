@@ -13,7 +13,7 @@ function applyPal(i,say){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone')
  ICON_CACHE={};PIXEL_CACHE={};for(const k in ICOURL)delete ICOURL[k];loadAll().then(()=>{if(!S.busy&&$('#cyl'))buildDrum();});
  if(say&&!S.busy)lcdMsg('PALETTE '+pad(i+1)+'/'+pad(PAL.length),p.n);}
 /* ---------- sound ---------- */
-let ac;function tick(f=1800,d=.025,v=.03){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0005,ac.currentTime+d);o.stop(ac.currentTime+d);}catch(e){}}
+let ac;function tick(f=1800,d=.025,v=.03){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();tone(ac,f,d,v);}catch(e){}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 /* ---------- pixel icons (original slot symbols) ---------- */
 const SYMBOL_ICON={snail:'snail',stroll:'footprint',quick:'rabbit',fast:'car',ultra:'rocket',bedroom:'bed',cafe:'coffee',drive:'wheel',travel:'plane',gym:'muscle',work:'work',sunny:'sunny',rainy:'rainy',stormy:'stormy',windy:'windy',snowy:'snowy',cloudy:'cloudy'};

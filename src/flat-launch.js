@@ -224,7 +224,7 @@ function applyPower(){const p=P();_c1.set(p.ln).multiplyScalar(.7);_c2.set(p.ac)
  sun.intensity=1.5*am;scene.environmentIntensity=1.25*(.36+.64*on);scene.backgroundIntensity=.45+.5*on;LD=L3[1];}
 /* ---------- sound: beeps, sparks and the power hum (all made after the first touch) ---------- */
 let ac,hum=null;
-function beep(f,d,v=.05,type='square'){try{if(!ac)return;if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
+function beep(f,d,v=.05,type='square'){try{if(!ac)return;if(ac.state==='suspended')ac.resume();tone(ac,f,d,v,type);}catch(e){}}
 function spark(){try{if(!ac)return;const t=ac.currentTime,o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();o.type='square';o.frequency.value=120;f.type='bandpass';f.frequency.value=800;f.Q.value=2;
  g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(f);f.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.13);}catch(e){}}
 function humInit(){if(!ac||hum)return;try{const g=ac.createGain();g.gain.value=0;g.connect(ac.destination);const o1=ac.createOscillator(),o2=ac.createOscillator(),g1=ac.createGain(),g2=ac.createGain();
