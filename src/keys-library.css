@@ -45,3 +45,4 @@
 #spl:has(.mos){padding-left:116px;min-height:116px}#spl .mos{position:absolute;left:14px;top:14px;width:88px;height:88px;border:0;border-radius:3px;z-index:3}
 #spl:has(.mos) .tt{white-space:normal;font-size:20px!important;line-height:1.1;max-height:2.2em;overflow:hidden}
 #spl:has(.mos) .l3{padding-right:34px;font-size:12px}
+@media(max-width:359px){#gk .dsk span{left:6px;right:2px;font-size:9.5px;letter-spacing:-.01em}}

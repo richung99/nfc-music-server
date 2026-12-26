@@ -36,7 +36,7 @@ const say=inv?['INVITED','COME ON IN','SIGN IN, THEN TICK THE GOOGLE DRIVE BOX']
 const Z='<path d="M0 0h5v1h-1v1h-1v1h-1v1h3v1h-5v-1h1v-1h1v-1h1v-1h-3z"/>',off='tabindex="-1" aria-hidden="true"';
 $('#app').innerHTML=`<div class="hd"><b>retrochung</b><a class="r" href="/privacy" style="text-decoration:none;padding:14px 10px;margin:-14px -10px">privacy</a></div>
 <div class="lcd nite"><div class="l1"><span>RC-01</span><span>${say[0]}</span></div><div class="bed2"><div class="who"><canvas width="${BW}" height="${BH}"></canvas>${err||inv?'':[0,1,2].map(n=>`<svg class="zz z${n}" viewBox="0 0 5 5" shape-rendering="crispEdges" aria-hidden="true">${Z}</svg>`).join('')}</div></div><div class="tt">${say[1]}</div><div class="l3">${say[2]}</div></div>
-<div class="bed">${keyNum('w2 zzz','all','hold for genre',off)}${keyCap('zzz','mix','mixes',off)}${keyCap('zzz','fav','favs',off)}${keyCap('zzz','neu','new',off)}${keyCol()}
+<div class="bed">${keyNum('w2 zzz','all','hold for genre',off)}${keyCap('zzz','mix','mixes',off)}${keyCap('zzz','fav','favs',off)}${keyCap('zzz','neu','discover',off)}${keyCol()}
 ${keyCap('zzz','shuf','shuffle',off)}${keyCap('zzz','spin','spin',off)}<a class="k w4 wake" href="/auth/google">${keySym('pow')}<span>sign in with google</span></a></div>`;
 function paint(){const p=PAL[pal],st=$('#phone').style;for(const [k,v] of Object.entries({bg:p.bg,pn:p.pn,ln:p.ln,tx:p.tx,dm:p.dm,ac:p.ac,acfg:p.fg,lcd:p.lcd,lcdbg:p.lb,sel:p.sel,acg:rgba(p.ac,.55),acg2:rgba(p.ac,.3)}))st.setProperty('--'+k,v);
  const b=preset(PRES[0]);drawBuddy($('canvas'),err||inv?b.play[0]:b.pause[0]);}

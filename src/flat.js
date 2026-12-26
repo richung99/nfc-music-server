@@ -66,8 +66,8 @@ async function discPlay(i){const d=DISC.list[i];if(!d)return;if(DI===i){discStop
   discStop();discCard();};
  DA.ontimeupdate=()=>{const el=document.getElementById('dpb'+i);if(el&&DA.duration)el.style.width=(DA.currentTime/DA.duration*100)+'%';};
  DA.onended=()=>{discStop();discCard();};go(d.previewUrl);}
-const discKey=()=>DISC.enabled?keyCap('d dsk '+(discNew()?'on':''),'neu','new','data-a="disc" aria-label="Discover new artists"'):'<div class="k off dsk"></div>';
-const aiKey=()=>AIK.available?keyCap('d aik '+(AIK.set?'set':''),'ai','ai','data-a="ai" aria-label="AI naming"'):'<div class="k off aik"></div>';
+const discKey=()=>DISC.enabled?keyCap('d dsk '+(discNew()?'on':''),'neu','discover','data-a="disc" aria-label="Discover new artists"'):'<div class="k off dsk"></div>';
+const aiKey=()=>AIK.available?keyCap('d aik '+(AIK.set?'set':''),'ai','ai key','data-a="ai" aria-label="Your AI key, for names and tags"'):'<div class="k off aik"></div>';
 const swapKey=(sel,html)=>{const b=document.querySelector(sel);if(b)b.outerHTML=html;};
 function libHTML(){return `<div class="hd"><b>retrochung</b><div class="r" id="cnt"></div>${ME.owner?'<button class="hdb" data-a="guests">guests</button>':''}</div><div class="lcd" id="lcd"></div>
 <input class="input" id="q" placeholder="search" value="${esc(S.q)}" autocomplete="off" autocapitalize="off" spellcheck="false">
