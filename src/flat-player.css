@@ -59,7 +59,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .cov{position:relative;background:linear-gradient(135deg,var(--c1),var(--c2));overflow:hidden}
 .cov.nocov::after{content:"";position:absolute;left:22%;top:16%;width:56%;height:56%;border:2px solid #e8e4d8;border-radius:50%;opacity:.85}
 .cov.nocov::before{content:attr(data-t);position:absolute;left:0;right:0;bottom:6%;text-align:center;font:700 9px/1 'Space Mono';color:#f1ece0;letter-spacing:.08em;text-transform:uppercase}
-.cov.mos::before,.cov.mos::after{display:none}.cov.mos{background:var(--ac)}
+.cov.mos::before,.cov.mos::after{display:none}.cov.mos{background:#07090e}
 .lcd .l1{white-space:nowrap;gap:8px}.lcd .l1 span{min-width:0;overflow:hidden;text-overflow:ellipsis}.lcd .l1 .ic{display:flex;gap:2px;align-items:center;overflow:visible}
 .lcd .tt{white-space:normal;line-height:.95;max-height:2em}.lcd .tt.sm{font-size:22px}
 .big{font:56px/.9 var(--lcdf);letter-spacing:.02em;white-space:nowrap}.big small{font-size:22px;opacity:.55;margin-left:4px;letter-spacing:0}

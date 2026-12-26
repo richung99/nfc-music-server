@@ -41,7 +41,7 @@
 .gst .dcl{margin-bottom:0}.gst .bed{margin-top:var(--g)}.gst .dci span{text-transform:none}.gst .aiin{width:100%;margin:4px 0 0}
 #spin:has(.gst){overflow:hidden}.sp-card.gst{display:flex;flex-direction:column;max-height:100%}.gst>*{flex:none}.gst .dcl{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.gst .dc{flex:none}
 /* a mix's own cover: a mosaic of its albums */
-.cov.mos{background:var(--ac)}.it .cov.mos{border-radius:3px;border:0}.it .vb{display:flex;gap:5px;justify-content:flex-end;opacity:.8}.it .g:has(.vb){display:grid;gap:6px;justify-items:end}
+.cov.mos{background:#07090e}.it .cov.mos{border-radius:3px;border:0}.it .vb{display:flex;gap:5px;justify-content:flex-end;opacity:.8}.it .g:has(.vb){display:grid;gap:6px;justify-items:end}
 #spl:has(.mos){padding-left:116px;min-height:116px}#spl .mos{position:absolute;left:14px;top:14px;width:88px;height:88px;border:0;border-radius:3px;z-index:3}
 #spl:has(.mos) .tt{white-space:normal;font-size:20px!important;line-height:1.1;max-height:2.2em;overflow:hidden}
 #spl:has(.mos) .l3{padding-right:34px;font-size:12px}

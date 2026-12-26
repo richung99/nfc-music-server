@@ -1,6 +1,6 @@
 // ── Voronoi mosaic cover art ───────────────────────────────────────────────────
-// Builds a canvas element showing album cover fragments arranged in a
-// Voronoi mosaic. Each region shows a clipped portion of one album cover.
+// Builds a canvas element showing a mix's album covers fitted together as a
+// Voronoi mosaic: one piece per album, small dark gaps between them.
 // Same playlist ID always produces the same geometry.
 
 function _mosaicHash(str) {
@@ -41,106 +41,63 @@ const _polyArea = poly => {
   return Math.abs(a) / 2;
 };
 
-// Every shard is returned, biggest first. Kinsugi, but wired: the cracks between them are left open, a little wider here
-// and narrower there, and light in the theme's colour shows through. shard.full is the same shard with no crack.
-function _buildVoronoiPolygons(n, seedStr, size) {
-  const r = _mosaicRand(seedStr), count = Math.min(20, Math.max(8, Math.round(n * 1.4)));
-  let pts = Array.from({ length: count }, () => [r() * size, r() * size]), polys = [];
-  const crack = Array.from({ length: count }, () => (0.011 + r() * 0.010) * size); // half of each crack's width comes from either side
-  for (let pass = 0; pass < 2; pass++) {
-    polys = pts.map((p, i) => {
-      let poly = [[0, 0], [size, 0], [size, size], [0, size]], full = poly;
-      for (let j = 0; j < count && poly.length; j++) {
-        if (i === j) continue;
-        const q = pts[j], nx = q[0] - p[0], ny = q[1] - p[1], d = nx * (p[0] + q[0]) / 2 + ny * (p[1] + q[1]) / 2;
-        full = _clipPolygon(full, nx, ny, d);
-        poly = _clipPolygon(poly, nx, ny, d - (pass ? Math.hypot(nx, ny) * (crack[i] + crack[j]) / 4 : 0));
-      }
-      poly.full = full;
-      return poly;
-    });
-    // once, nudge each point to the middle of its shard: no slivers, still irregular
-    if (!pass) pts = pts.map((p, i) => polys[i].length ? [0, 1].map(k => polys[i].reduce((a, q) => a + q[k], 0) / polys[i].length) : p);
-  }
-  return polys.filter(q => q.length > 2).sort((a, b) => _polyArea(b) - _polyArea(a));
-}
+const MOSAIC_MAX = 8; // more albums than this and the pieces get too small to recognise
 
-// A shard's outline with its corners cut off square, like a machined plate
-function _shardPath(ctx, poly, size) {
-  const n = poly.length, rim = p => Math.min(p[0], p[1]) < 0.5 || Math.max(p[0], p[1]) > size - 0.5;
-  const toward = (p, q, k) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, t = Math.min(k, l / 3) / l; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; };
-  ctx.beginPath();
-  poly.forEach((p, i) => {
-    const k = rim(p) ? 0 : size * 0.02;
-    [toward(p, poly[(i + n - 1) % n], k), toward(p, poly[(i + 1) % n], k)].forEach((q, m) => ctx[i || m ? 'lineTo' : 'moveTo'](q[0], q[1]));
-  });
-  ctx.closePath();
+// n pieces of a similar size that fill the square, with a small gap between them.
+// Several layouts are tried; the one with the most even, least stretched pieces wins.
+function _mosaicPieces(n, seedStr, size) {
+  const r = _mosaicRand(seedStr), square = [[0, 0], [size, 0], [size, size], [0, size]], gap = size * 0.014;
+  const cut = (pts, inset) => pts.map((p, i) => pts.reduce((poly, q, j) => {
+    if (i === j || !poly.length) return poly;
+    const nx = q[0] - p[0], ny = q[1] - p[1];
+    return _clipPolygon(poly, nx, ny, nx * (p[0] + q[0]) / 2 + ny * (p[1] + q[1]) / 2 - Math.hypot(nx, ny) * inset);
+  }, square));
+  const centre = poly => {
+    let x = 0, y = 0, a = 0;
+    poly.forEach(([x1, y1], k) => { const [x2, y2] = poly[(k + 1) % poly.length], c = x1 * y2 - x2 * y1; a += c; x += (x1 + x2) * c; y += (y1 + y2) * c; });
+    return [x / (3 * a), y / (3 * a)];
+  };
+  const box = poly => { const X = poly.map(p => p[0]), Y = poly.map(p => p[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
+  let best = null;
+  for (let t = 0; t < 16; t++) {
+    let pts = Array.from({ length: n }, () => [r() * size, r() * size]);
+    for (let k = 0; k < 3; k++) pts = cut(pts, 0).map((poly, i) => poly.length > 2 ? centre(poly) : pts[i]);
+    const whole = cut(pts, 0), areas = whole.map(_polyArea), shape = whole.map(q => { const [a, b, c, d] = box(q); return Math.min(c - a, d - b) / Math.max(c - a, d - b); });
+    const score = Math.min(...areas) / Math.max(...areas) + 0.6 * Math.min(...shape);
+    if (!best || score > best.score) best = { score, pts };
+  }
+  return cut(best.pts, gap / 2).map(poly => ({ poly, box: box(poly) }));
 }
 
 // Main function — returns a Promise<canvas>
-// covers: array of image URLs
-// size: pixel size of the square canvas
-// seed: string (use playlist id)
+// covers: array of image URLs. size: pixel size of the square canvas. seed: string (use playlist id)
+// Each album appears once, zoomed to fit its piece, so every cover can still be recognised.
 function buildMosaic(covers, size, seed) {
-  if (!covers || !covers.length) {
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
-    return Promise.resolve(c);
-  }
-
-  const polys = _buildVoronoiPolygons(covers.length, seed, size);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
-
-  // Load all images in parallel
   const loadImg = url => new Promise(resolve => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = url;
   });
-
-  return Promise.all(covers.map(loadImg)).then(loaded => {
-    const imgs = loaded.filter(Boolean);
-    const on = v => v > 0.5 && v < size - 0.5;
-    const onRim = (p, q) => [0, 1].some(k => !on(p[k]) && Math.abs(p[k] - q[k]) < 0.5);
-    // Biggest shards first, so every album gets a good piece before any repeats
-    polys.forEach((poly, i) => {
+  return Promise.all((covers || []).slice(0, MOSAIC_MAX).map(loadImg)).then(loaded => {
+    const imgs = loaded.filter(Boolean); // a cover that won't load leaves its room to the others
+    ctx.fillStyle = '#07090e';
+    ctx.fillRect(0, 0, size, size);
+    _mosaicPieces(imgs.length || 5, String(seed), size).forEach(({ poly, box: [x0, y0, x1, y1] }, i) => {
       ctx.save();
-      _shardPath(ctx, poly, size);
-      ctx.clip();
-      if (imgs.length) ctx.drawImage(imgs[i % imgs.length], 0, 0, size, size);
-      else { ctx.fillStyle = ['#1b1e2b', '#232738', '#14161f', '#2b3044', '#191c28'][i % 5]; ctx.fillRect(0, 0, size, size); }
-      // the picture darkens towards the crack, then turns see-through right at it, so the light spills onto the edge
       ctx.beginPath();
-      poly.forEach((p, k) => {
-        const q = poly[(k + 1) % poly.length];
-        if (!onRim(p, q)) { ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
-      });
-      ctx.lineCap = 'round';
-      const soft = (from, to, steps, ink) => { ctx.strokeStyle = ink; for (let k = 0; k < steps; k++) { ctx.lineWidth = size * (from + (to - from) * k / (steps - 1)); ctx.stroke(); } };
-      soft(0.09, 0.012, 14, 'rgba(4,6,12,0.055)');
-      ctx.globalCompositeOperation = 'destination-out';
-      soft(0.05, 0.006, 12, 'rgba(0,0,0,0.06)');
+      poly.forEach((p, k) => ctx[k ? 'lineTo' : 'moveTo'](p[0], p[1]));
+      ctx.closePath();
+      ctx.clip();
+      if (imgs.length) {
+        const im = imgs[i], z = Math.max(x1 - x0, y1 - y0), k = z / Math.min(im.width, im.height), w = im.width * k, h = im.height * k;
+        ctx.drawImage(im, (x0 + x1 - w) / 2, (y0 + y1 - h) / 2, w, h);
+      } else { ctx.fillStyle = ['#232738', '#2b3044', '#1d2130', '#343a50', '#282d40'][i % 5]; ctx.fillRect(0, 0, size, size); }
       ctx.restore();
     });
-    // the wire itself: a white-hot core down the middle of every crack, and a square solder point where they meet
-    const joints = [], pad = Math.round(size * 0.026);
-    ctx.lineCap = 'butt';
-    ctx.strokeStyle = 'rgba(255,255,255,0.42)';
-    ctx.lineWidth = size * 0.0075;
-    polys.forEach(({ full }) => full.forEach((p, k) => {
-      const q = full[(k + 1) % full.length];
-      if (on(p[0]) && on(p[1]) && !joints.some(j => Math.hypot(j[0] - p[0], j[1] - p[1]) < pad * 1.6)) joints.push(p);
-      // each crack belongs to two shards and is drawn twice, which is what makes it bright; the rim is left alone
-      if (onRim(p, q)) return;
-      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
-    }));
-    joints.forEach(p => { ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(p[0] - pad / 2), Math.round(p[1] - pad / 2), pad, pad); });
-    // the light behind it all is the element's own background, so it follows the theme
-    canvas.style.background = 'var(--ac,#5b8cff)';
-
     return canvas;
   });
 }
@@ -157,7 +114,7 @@ function mosFill() {
   document.querySelectorAll('[data-mos]:empty').forEach(el => {
     const id = el.dataset.mos, m = MOS[id];
     if (!m) return;
-    m.making = m.making || buildMosaic(m.covers, 380, String(id)).then(c => { m.url = c.toDataURL('image/webp', 0.9); });
+    m.making = m.making || buildMosaic(m.covers, 380, String(id)).then(c => { m.url = c.toDataURL('image/jpeg', 0.92); });
     m.making.then(() => {
       document.querySelectorAll('[data-mos]:empty').forEach(e => { if (e.dataset.mos === id) e.innerHTML = `<img src="${m.url}" alt="">`; });
     }).catch(() => {});
