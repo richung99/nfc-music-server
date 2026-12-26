@@ -15,8 +15,8 @@ const PROVIDERS = {
   // Google's keys used to start AIza; since May 2026 AI Studio hands out AQ. keys, which only work on its own (native) API, not the
   // OpenAI-style one. New projects can't use the 2.5 models, and which models are free changes, so the first that answers is used.
   gemini:     { name: 'Gemini',     free: true,  re: /^(AIza[A-Za-z0-9_-]{30,60}|AQ\.[A-Za-z0-9._-]{20,300})$/, base: 'https://generativelanguage.googleapis.com/v1beta', models: [process.env.AI_MODEL_GEMINI, 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-lite-latest'].filter(Boolean) },
-  groq:       { name: 'Groq',       free: true,  re: /^gsk_[A-Za-z0-9]{20,100}$/,         base: 'https://api.groq.com/openai/v1',                          model: process.env.AI_MODEL_GROQ || 'llama-3.3-70b-versatile' },
-  openrouter: { name: 'OpenRouter', free: true,  re: /^sk-or-[A-Za-z0-9_-]{20,200}$/,     base: 'https://openrouter.ai/api/v1',                            model: process.env.AI_MODEL_OPENROUTER || 'meta-llama/llama-3.3-70b-instruct:free' },
+  groq:       { name: 'Groq',       free: true,  re: /^gsk_[A-Za-z0-9]{20,100}$/,         base: 'https://api.groq.com/openai/v1',                          models: [process.env.AI_MODEL_GROQ, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'].filter(Boolean), extra: { reasoning_effort: 'low' } },
+  openrouter: { name: 'OpenRouter', free: true,  re: /^sk-or-[A-Za-z0-9_-]{20,200}$/,     base: 'https://openrouter.ai/api/v1',                            models: [process.env.AI_MODEL_OPENROUTER, 'openai/gpt-oss-120b:free', 'meta-llama/llama-3.3-70b-instruct:free', 'openrouter/free'].filter(Boolean) },
   anthropic:  { name: 'Claude',     free: false, re: /^sk-ant-[A-Za-z0-9_-]{20,300}$/,    base: 'https://api.anthropic.com',                               model: process.env.NAMING_CLAUDE_MODEL || 'claude-haiku-5-5' },
 };
 
@@ -68,23 +68,18 @@ async function post(p, url, headers, payload) {
   const msg = String((err && (err.message || err)) || ''), is = (code, text) => new AiKeyError(code, text, res.status);
   if (res.status === 401 || res.status === 403 || (res.status === 400 && /api key|invalid.*key|authentication credential/i.test(msg))) throw is('rejected', msg || `${p.name} rejected that key.`);
   if (res.status === 402 || /credit balance|insufficient (credits|funds)/i.test(msg)) throw is('credits', 'That key has no credits.');
-  if (res.status === 404 || /no longer available/i.test(msg)) throw is('model', msg || 'No such model.');
+  if (res.status === 404 || /no longer available|decommissioned|model_not_found|no endpoints found/i.test(msg)) throw is('model', msg || 'No such model.');
   if (res.status === 429) throw is('limit', msg || `${p.name} rate limit reached.`);
   if (!res.ok) throw is('failed', msg || `${p.name} error ${res.status}`);
   return body;
 }
 
-async function askGemini(p, key, prompt, maxTokens) {
+// Providers retire models and move free allowances around, so each has a short list and the first that answers is used.
+async function firstThatWorks(models, call) {
   let last;
-  for (const model of p.models) {
-    try {
-      // the allowance also covers the model's own thinking, so it gets plenty of room on top of the answer
-      const body = await post(p, `${p.base}/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': key },
-        { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: maxTokens + 4000 } });
-      const c = body.candidates && body.candidates[0];
-      return ((c && c.content && c.content.parts) || []).filter(x => !x.thought).map(x => x.text || '').join('');
-    } catch (e) {
-      // a model this key can't use, or has no free allowance for: try the next
+  for (const model of models) {
+    try { return await call(model); }
+    catch (e) {
       if (e.code !== 'model' && e.code !== 'limit') throw e;
       if (!last || e.code === 'limit') last = e;
     }
@@ -93,17 +88,24 @@ async function askGemini(p, key, prompt, maxTokens) {
 }
 
 // One completion with the user's key. Throws AiKeyError('rejected'|'credits'|'limit'|'model'|'failed').
+// These models think before they answer and that counts towards the limit, so they get plenty of room on top of the answer.
 async function ask(cred, prompt, maxTokens = 600) {
-  const p = PROVIDERS[cred.provider];
+  const p = PROVIDERS[cred.provider], room = maxTokens + 4000, messages = [{ role: 'user', content: prompt }];
   if (!p) throw new AiKeyError('failed', 'Unknown AI provider.');
-  if (cred.provider === 'gemini') return askGemini(p, cred.key, prompt, maxTokens);
-  const payload = { model: p.model, max_tokens: maxTokens, temperature: 0.9, messages: [{ role: 'user', content: prompt }] };
   if (cred.provider === 'anthropic') {
-    const body = await post(p, `${p.base}/v1/messages`, { 'x-api-key': cred.key, 'anthropic-version': '2023-06-01' }, payload);
+    const body = await post(p, `${p.base}/v1/messages`, { 'x-api-key': cred.key, 'anthropic-version': '2023-06-01' }, { model: p.model, max_tokens: maxTokens, temperature: 0.9, messages });
     return (body.content || []).map(c => c.text || '').join('');
   }
-  const body = await post(p, `${p.base}/chat/completions`, { authorization: `Bearer ${cred.key}` }, payload);
-  return (body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content) || '';
+  if (cred.provider === 'gemini') return firstThatWorks(p.models, async model => {
+    const body = await post(p, `${p.base}/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': cred.key },
+      { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: room } });
+    const c = body.candidates && body.candidates[0];
+    return ((c && c.content && c.content.parts) || []).filter(x => !x.thought).map(x => x.text || '').join('');
+  });
+  return firstThatWorks(p.models, async model => {
+    const body = await post(p, `${p.base}/chat/completions`, { authorization: `Bearer ${cred.key}` }, { model, max_tokens: room, messages, ...p.extra });
+    return (body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content) || '';
+  });
 }
 
 const looksLikeKey = (provider, k) => !!PROVIDERS[provider] && typeof k === 'string' && PROVIDERS[provider].re.test(k.trim());
@@ -114,7 +116,10 @@ async function validateAndSave(userId, provider, rawKey) {
   if (!PROVIDERS[provider]) throw new AiKeyError('failed', 'Unknown AI provider.');
   if (!looksLikeKey(provider, key)) throw new AiKeyError('format', `That does not look like a ${PROVIDERS[provider].name} key.`);
   try { await ask({ provider, key }, 'hi', 8); }
-  catch (e) { if (e.code !== 'limit') throw e; }
+  catch (e) {
+    if (e.code === 'rejected') e.hint = `${key.length} LONG, ENDS ${key.slice(-4)}`; // shows whether it was cut off when copied
+    if (e.code !== 'limit') throw e;
+  }
   put(userId, provider, key);
 }
 

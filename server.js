@@ -527,7 +527,7 @@ app.put('/api/ai-key', maybeRequireAuth, async (req, res) => {
   } catch (e) {
     const msg = { format: 'WRONG KIND OF KEY', rejected: 'KEY REJECTED', credits: 'KEY HAS NO CREDITS', model: 'NO MODEL FOR THIS KEY' }[e.code] || 'COULD NOT CHECK KEY';
     if (e.code !== 'format') console.error(`[ai-key] ${req.body && req.body.provider}: ${e.code || 'error'} ${e.status || ''} ${String(e.message).slice(0, 200)}`);
-    res.status(e.code === 'failed' || !e.code ? 502 : 400).json({ error: e.status ? `${msg} (${e.status})` : msg });
+    res.status(e.code === 'failed' || !e.code ? 502 : 400).json({ error: [e.status ? `${msg} (${e.status})` : msg, e.hint].filter(Boolean).join(' \u00b7 ') });
   }
 });
 app.delete('/api/ai-key', maybeRequireAuth, (req, res) => {
