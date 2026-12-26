@@ -7,7 +7,7 @@
    3. the drum finds the album by itself and the camera moves in on the dial
    4. you turn the dial: drag it round with a finger (or hold the key / space), one full turn through nine ratchet clicks
    5. the pixel screen shows the capsule on its way down (another little film each time, see flat-launch-show.js),
-      and it rolls out of the flap and opens
+      and it rolls down the slide into the tray and opens
    6. the screen switches off like a CRT and the player takes over on this same page, so the music can start by itself */
 const $=s=>document.querySelector(s);
 const md=(a,n)=>((a%n)+n)%n;
@@ -62,8 +62,8 @@ let envT=null;picture('env','image/jpeg',im=>{const c=document.createElement('ca
 const sun=new THREE.DirectionalLight(0xfff1df,1.5);sun.position.set(1.9,5.4,4.2);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 {const c=sun.shadow.camera;c.left=-1.7;c.right=1.7;c.top=2.6;c.bottom=-2.1;c.near=2;c.far=11;sun.shadow.bias=-.0005;sun.shadow.normalBias=.012;sun.shadow.radius=5;}
 sun.target.position.set(0,1.6,0);scene.add(sun.target);scene.add(sun);
-const lampN=new THREE.PointLight(0xfff0dc,0,1.9,1.7),lampB=new THREE.PointLight(0xfff4e8,0,2,1.7),lampS=new THREE.PointLight(0xffffff,0,2,1.6);
-lampN.position.set(0,2.43,.36);lampB.position.set(0,2.72,.47);lampS.position.set(0,.8,1.25);scene.add(lampN,lampB,lampS);
+const lampN=new THREE.PointLight(0xfff0dc,0,1.9,1.7),lampB=new THREE.PointLight(0xfff4e8,0,2,1.7),lampS=new THREE.PointLight(0xffffff,0,2,1.6),lampX=new THREE.PointLight(0xfff0dc,0,.62,1.5);// lampX: the light bar inside the slide
+lampN.position.set(0,2.43,.36);lampB.position.set(0,2.72,.47);lampS.position.set(0,.8,1.25);lampX.position.set(0,.425,.44);scene.add(lampN,lampB,lampS,lampX);
 /* ---------- surfaces: fine grain, smudges and dust, so nothing looks like clean computer plastic ---------- */
 const micro=(()=>{const n=256,h=new Float32Array(n*n),R=(a,b,p)=>{const v=Math.sin(((a%p+p)%p)*127.1+((b%p+p)%p)*311.7+p*7.3)*43758.5453;return v-Math.floor(v);},sm=t=>t*t*(3-2*t);
  const oct=(x,y,p)=>{const X=x/n*p,Y=y/n*p,i=Math.floor(X),j=Math.floor(Y),u=sm(X-i),v=sm(Y-j);return(R(i,j,p)*(1-u)+R(i+1,j,p)*u)*(1-v)+(R(i,j+1,p)*(1-u)+R(i+1,j+1,p)*u)*v;};
@@ -168,12 +168,9 @@ function placeCaps(stir,now,gone){const w=NODE.wheel.rotation.y,key=stir>0?'':w.
   _m.compose(_p,_q,gone&&i===FIRST?_z:_s);capA.setMatrixAt(i,_m);capB.setMatrixAt(i,_m);capS.setMatrixAt(i,_m);}
  capS.instanceMatrix.needsUpdate=capA.instanceMatrix.needsUpdate=capB.instanceMatrix.needsUpdate=true;}
 const tmpq0=new THREE.Quaternion();
-/* ---------- the way out: down the sloping floor behind the flap, over the sill and into the tray ---------- */
-const OUTP=[V(0,151,170),V(0,139.5,250),V(0,137.6,274),V(0,137.6,328)],REST=OUTP[3],HINGE=V(0,213,268),FL=108/500;
-const outAt=(d,o)=>{const L=[0,.52,.67,1];let i=0;while(i<2&&d>L[i+1])i++;return o.lerpVectors(OUTP[i],OUTP[i+1],(d-L[i])/(L[i+1]-L[i]));};
-// the flap hangs free: the capsule pushes it open, it rests on the capsule, and falls shut once the capsule is lifted away
-let flapA=0,flapV=0;function flapStep(dt){let c=0;if(hero.visible){const y=hero.position.z-HINGE.z,d=HINGE.y-hero.position.y,D=Math.hypot(y,d);if(D-CR<FL&&d>-.02)c=Math.max(0,Math.atan2(y,d)+Math.asin(Math.min(1,(CR+.004)/D)));}
- flapV+=(-Math.sin(flapA)*70-flapV*3.2)*dt;flapA+=flapV*dt;if(flapA<0){flapA=0;if(flapV<-1.2)beep(140,.05,.05,'triangle');flapV*=-.28;}if(flapA<c){flapV=Math.max(flapV,0);flapA=c;}NODE.flap.rotation.x=-flapA;}
+/* ---------- the way out: the roll down the slide was simulated (tools/roll-out-capsule.py) and is played back pose by pose ---------- */
+const ROLL=HD.roll,rP=(i,o)=>{const p=ROLL.p[i];return o.copy(V(p[0],p[1],p[2]));},rQ=(i,o)=>{const p=ROLL.p[i];return o.set(p[3],p[4],p[5],p[6]);},rA=new V3(),rB=new THREE.Quaternion();
+function rollAt(ms){const f=Math.min(ROLL.p.length-1.001,Math.max(0,ms/1000*ROLL.fps)),i=Math.floor(f);rP(i,hero.position).lerp(rP(i+1,rA),f-i);rQ(i,hero.quaternion).slerp(rQ(i+1,rB),f-i);}
 /* ---------- screen, card, album drum ---------- */
 {const f=new THREE.Mesh(new THREE.PlaneGeometry(343/500,75/500),lcdMat);f.position.copy(V(0,836,278.6));root.add(f);}
 // the pixel screen: a dark glass panel with the film glowing behind it
@@ -222,7 +219,7 @@ function applyPower(){const p=P();_c1.set(p.ln).multiplyScalar(.7);_c2.set(p.ac)
  for(let i=0;i<3;i++){if(L3[i]>0&&!sparkAt[i]){sparkAt[i]=1;spark();}if(st.pw===0)sparkAt[i]=0;}
  // lamps are brighter than white, so they bloom
  const lp=(m,k,g,w=0)=>m.color.copy(_c1).multiplyScalar(.25).lerp(_c4.copy(w?_c3:_c2).multiplyScalar(g),k);lp(M.litA,L3[0],1.5);lp(M.litB,L3[1],2.1);lp(M.litC,L3[2],2);lp(M.barB,L3[1],3.2,1);lp(M.barC,L3[2],3.2,1);
- lampN.intensity=.62*L3[2];lampB.intensity=.8*L3[1];const on=Math.max(L3[1]*.6,L3[2]),am=.35+.65*on;
+ lampN.intensity=.62*L3[2];lampB.intensity=.8*L3[1];lampX.intensity=.16*L3[2];const on=Math.max(L3[1]*.6,L3[2]),am=.35+.65*on;
  // the arcade itself: dim after hours, up to normal as the machine starts
  sun.intensity=1.5*am;scene.environmentIntensity=1.25*(.36+.64*on);scene.backgroundIntensity=.45+.5*on;LD=L3[1];}
 /* ---------- sound: beeps, sparks and the power hum (all made after the first touch) ---------- */
@@ -281,15 +278,13 @@ $('#klib').onclick=()=>{location.href='/';};
 // the player underneath listens for the same key, so it stops here
 $('#lbed [data-a=pal]').onclick=e=>{e.stopPropagation();st.pal=(st.pal+1)%PAL.length;lsSet('rc_pal',st.pal);applyPal();};
 /* ---------- run sequence ---------- */
-const T={boot:1200,spin:1900,show:5600,out:1500,open:2100,done:2200};let spinFrom=0,spinTo=0,lastTick=-1,rollLast=0;
+const T={boot:1200,spin:1900,show:5600,out:2350,open:2100,done:2200};let spinFrom=0,spinTo=0,lastTick=-1,rollLast=0;
 const ease=t=>1-Math.pow(1-t,3),eio=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-const tmpq=new THREE.Quaternion(),ax=new V3(),prevP=new V3();let film='',showLast=0,showWas='';
-// turn the capsule by as much as it moved, so it rolls instead of sliding
-function rollBy(){ax.subVectors(hero.position,prevP);const d=ax.length();if(d>1e-6){ax.set(ax.z,0,-ax.x);if(ax.lengthSq()>1e-12){ax.normalize();tmpq.setFromAxisAngle(ax,d/CR);hero.quaternion.premultiply(tmpq);}}prevP.copy(hero.position);}
+let film='',showLast=0,showWas='';
 function powerOn(){useHeld();st.phase='boot';st.t0=performance.now();st.pw=1;hold=null;humTo(.05,.25,55);setTimeout(()=>humTo(.012,1.5),400);beep(220,.18,.06,'sawtooth');}
 // everything back in its place, then the drum goes looking for the album
 function begin(){st.phase='spin';st.t0=performance.now();st.u=0;st.tk=-1;st.rot=spinFrom=TI-st.L;spinTo=TI;lastTick=Math.round(spinFrom);hero.visible=false;reveal.visible=false;hero.quaternion.identity();hero.userData.top.position.set(0,0,0);hero.userData.top.rotation.set(0,0,0);
- capA.setColorAt(FIRST,hero.userData.tm.color);capA.instanceColor.needsUpdate=true;NODE.crank.rotation.z=0;NODE.wheel.rotation.y=0;flapA=flapV=0;dialReset();placeCaps(0,0,false);beep(520,.05);}
+ capA.setColorAt(FIRST,hero.userData.tm.color);capA.instanceColor.needsUpdate=true;NODE.crank.rotation.z=0;NODE.wheel.rotation.y=0;dialReset();placeCaps(0,0,false);beep(520,.05);}
 function step(now,dt){const ph=st.phase,el=now-st.t0;
  if(ph==='boot'){if(el>=T.boot)begin();}
  else if(ph==='spin'){const f=Math.min(1,el/T.spin);st.rot=spinFrom+(spinTo-spinFrom)*ease(f);const ri=Math.round(st.rot);if(ri!==lastTick){lastTick=ri;beep(1100+(md(ri,12))*40,.025,.03);}
@@ -297,21 +292,23 @@ function step(now,dt){const ph=st.phase,el=now-st.t0;
  else if(ph==='turn'){if(dialStep(dt,now)){D.grab=null;useHeld();placeCaps(0,now,true);st.phase='show';st.t0=now;film=window.RCShow.pick();st.u=0;st.tk=-1;beep(220,.1,.07,'triangle');}}
  else if(ph==='show'){// out of sight inside the machine; the pixel screen tells how it gets down
   st.u=Math.min(1,el/T.show);const tk=Math.floor(st.u*26);if(tk!==st.tk){st.tk=tk;beep(420+((tk*53)%7)*90,.045,.022);}
-  if(st.u>=1){st.phase='out';st.t0=now;st.clunk=0;hero.visible=true;hero.scale.setScalar(1);outAt(0,hero.position);prevP.copy(hero.position);hero.quaternion.copy(capQ[FIRST]);beep(150,.12,.09,'triangle');}}
- else if(ph==='out'){// rolls down the slope, noses the flap open and comes to rest in the tray
-  const f=Math.min(1,el/T.out),r=Math.min(1,Math.max(0,(f-.08)/.6)),d=r*r*(1.7-.7*r);outAt(d,hero.position);if(r>=1){const g=(f-.68)/.32;hero.position.z-=Math.abs(Math.sin(g*Math.PI*2))*Math.exp(-g*4)*.02;if(!st.clunk){st.clunk=1;beep(120,.12,.08,'triangle');}}
-  rollBy();if(f>=1){st.phase='open';st.t0=now;beep(660,.08);qFrom.copy(hero.quaternion);}}
+  if(st.u>=1){st.phase='out';st.t0=now;st.clunk=0;st.rat=-1;hero.visible=true;hero.scale.setScalar(1);rollAt(0);}}
+ else if(ph==='out'){// down the slide, a bump against the front of the tray, and to rest; every knock in the simulation is heard
+  // first it is only heard, rattling down inside, while the camera gets to the opening
+  const q=el-UNSEEN,k=Math.floor(el/UNSEEN*5);if(q<0&&k>st.rat){st.rat=k;beep([210,170,230,150,190][k],.045,.05,'triangle');}
+  rollAt(q);while(st.clunk<ROLL.hits.length&&q>=ROLL.hits[st.clunk][0]*1000){const v=ROLL.hits[st.clunk++][1];beep(150-v*50,.09,Math.min(.12,.03+v*.13),'triangle');beep(1500,.012,v*.05);}
+  if(q>=T.out){st.phase='open';st.t0=now;beep(660,.08);qFrom.copy(hero.quaternion);pFrom.copy(hero.position);}}
  else if(ph==='open'){// lifted out of the tray and up to the viewer, then the lid comes off and the album slides out
   const f=Math.min(1,el/T.open),l=eio(Math.min(1,f/.5)),a=ease(Math.min(1,Math.max(0,f-.46)/.34)),b=Math.max(0,(f-.56)/.44),e2=ease(b);
-  hero.position.set(0,REST.y+Math.pow(l,1.5)*(HOLD_.y-REST.y),REST.z+ease(Math.min(1,l*1.5))*(HOLD_.z-REST.z));hero.quaternion.slerpQuaternions(qFrom,qId,l);hero.userData.top.position.y=a*.12;hero.userData.top.position.z=-a*.05;hero.userData.top.rotation.x=-a*.7;
+  hero.position.set(pFrom.x*(1-l),pFrom.y+Math.pow(l,1.5)*(HOLD_.y-pFrom.y),pFrom.z+ease(Math.min(1,l*1.5))*(HOLD_.z-pFrom.z));hero.quaternion.slerpQuaternions(qFrom,qId,l);hero.userData.top.position.y=a*.12;hero.userData.top.position.z=-a*.05;hero.userData.top.rotation.x=-a*.7;
   if(f>.46&&!st.pop){st.pop=1;beep(330,.06,.07,'square');}
   reveal.visible=b>0;if(b>0){reveal.scale.setScalar(.1+.9*Math.pow(e2,2));reveal.position.set(0,HOLD_.y+.04+e2*.4,HOLD_.z+e2*.04);reveal.rotation.y=(1-e2)*2.2;}
   if(f>=1){st.pop=0;st.phase='done';st.t0=now;beep(990,.1);setTimeout(()=>beep(1480,.18),110);}}
  else if(ph==='done'){const t=el/600;reveal.position.y=HOLD_.y+.44+Math.sin(t)*.01;reveal.rotation.y=Math.sin(el/1100)*.14;if(el>=T.done){st.phase='handoff';HANDOFF();}}}
 const HOLD_=V(0,250,480);
-const qFrom=new THREE.Quaternion(),qId=new THREE.Quaternion();
+const UNSEEN=750,pFrom=new V3(),qFrom=new THREE.Quaternion(),qId=new THREE.Quaternion();
 // what the pixel screen shows, about 20 pictures a second
-function drawShow(now){const ph=st.phase,el=now-st.t0;let k='off',u=0;if(ph==='boot'){k='wake';u=Math.min(1,el/T.boot);}else if(ph==='show'){k=film;u=st.u;}else if(ph==='out'||(ph==='open'&&el<T.open*.5))k='out';else if(ph==='open'||ph==='done'||ph==='handoff')k='win';else if(lvl(.58,.92)>=1)k='idle';
+function drawShow(now){const ph=st.phase,el=now-st.t0;let k='off',u=0;if(ph==='boot'){k='wake';u=Math.min(1,el/T.boot);}else if(ph==='show'){k=film;u=st.u;}else if(ph==='out'||(ph==='open'&&el<T.open*.5))k='out';else if(ph==='open'||ph==='done'||ph==='handoff')k='win';else if(lvl(.58,.92)>=1){k='idle';u=ph==='turn'?D.raw/TURN:0;}
  if(k===showWas&&(k==='off'||now-showLast<48))return;showWas=k;showLast=now;window.RCShow.draw(k,u,now,'#'+hero.userData.tm.color.getHexString(),P().ac);showT.needsUpdate=true;lampS.intensity=k==='off'?0:.06;}
 // the launcher switches off like a CRT and uncovers the player, which starts the album on this same page
 let running=true;
@@ -319,7 +316,7 @@ function HANDOFF(){humTo(0,.35);beep(140,.3,.05,'sawtooth');showPlayer();$('#lp'
 /* ---------- camera: wide while it is off, close once powered, chase the capsule, frame the tray ---------- */
 const cv=$('#c');
 // where the camera looks in each part of the run: target, distance, turn and tilt; it always stays in front of the machine
-const VIEW={off:[0,1.72,0,7.3,.52,1.44],top:[0,2.2,.1,4.75,.13,1.43],turn:[0,1.45,.35,2.32,-.08,1.41],show:[0,.76,.4,2.85,.2,1.42],out:[0,.5,.5,2.35,-.3,1.25],open:[0,.74,.85,2.3,.08,1.36]};
+const VIEW={off:[0,1.72,0,7.3,.52,1.44],top:[0,2.2,.1,4.75,.13,1.43],turn:[0,1.45,.35,2.32,-.08,1.41],show:[0,.76,.4,2.85,.2,1.42],out:[0,.33,.42,1.7,-.3,1.36],open:[0,.74,.85,2.3,.08,1.36]};
 const orb={tgt:new V3(0,1.72,0),r:7.3,th:.52,ph:1.44};
 /* ---------- the camera: bloom round the lamps, film curve, soft vignette and a trace of grain ---------- */
 const POST=(()=>{const mk=(w,h,o={})=>new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,...o}),A=mk(2,2,{samples:4}),B=mk(2,2),C=mk(2,2),D=mk(2,2),E=mk(2,2),q=new THREE.Mesh(new THREE.PlaneGeometry(2,2)),sc=new THREE.Scene(),oc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);q.frustumCulled=false;sc.add(q);
@@ -348,7 +345,7 @@ function frame(now){if(!running)return;const dt=Math.min(.1,(now-pn)/1000||.016)
  const fitR=Math.max(1,.62/cam.aspect),k=1-Math.exp(-dt*(dark||ph==='boot'?1.9:ph==='show'?3:ph==='open'?3.4:4.2));
  orb.tgt.x+=(g[0]-orb.tgt.x)*k;orb.tgt.y+=(g[1]-orb.tgt.y)*k;orb.tgt.z+=(g[2]-orb.tgt.z)*k;orb.r+=(g[3]*fitR-orb.r)*k;orb.th+=(g[4]-orb.th)*k;orb.ph+=(g[5]-orb.ph)*k;
  cam.position.set(orb.tgt.x+orb.r*Math.sin(orb.ph)*Math.sin(orb.th),orb.tgt.y+orb.r*Math.cos(orb.ph),orb.tgt.z+orb.r*Math.sin(orb.ph)*Math.cos(orb.th));cam.lookAt(orb.tgt);
- flapStep(Math.min(.033,dt));applyPower();updateWheel();drawShow(now);keyStep();
+ applyPower();updateWheel();drawShow(now);keyStep();
  drawLCD(now);paint(now,dt);requestAnimationFrame(frame);}
 placeCaps(0,0,false);$('#sub').textContent=FROM?'from '+FROM:'card';applyPal();resize();
 (document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,900))]):Promise.resolve()).then(()=>{redrawAll();st.rot=TI-st.L;st.phase='off';evalHold();});

@@ -19,8 +19,6 @@ function ball(c,X,Y0,a=0,q=5){X=Math.round(X);Y0=Math.round(Y0);const s=Math.sin
 const cloud=(X,Y0)=>art(['   wwww   ',' wwwwwwww ','wwwwwwwwww','wwwwwwwwww'],X,Y0);
 const stars=(ms,n=22)=>{for(let i=0;i<n;i++){if((Math.floor(ms/300)+i)%7)r(i%3?'#c9d4ff':WH,(i*37)%W,(i*23)%(H-8),1,1);}};
 const sky=(...c)=>c.forEach((q,i)=>r(q,0,H*i/c.length,W,H/c.length+1));
-const slot=()=>{r(K,W/2-10,H-3,20,3);r('#3a3f63',W/2-8,H-2,16,2);};// way out at the bottom
-function gear(c,X,Y0,q,n,a){const t=q+3;for(let i=0;i<n;i++){const b=a+i/n*TAU;line(K,X+Math.cos(b)*(q-1),Y0+Math.sin(b)*(q-1),X+Math.cos(b)*t,Y0+Math.sin(b)*t,5);}disc(K,X,Y0,q+1);for(let i=0;i<n;i++){const b=a+i/n*TAU;line(c,X+Math.cos(b)*(q-1),Y0+Math.sin(b)*(q-1),X+Math.cos(b)*(t-1),Y0+Math.sin(b)*(t-1),3);}disc(c,X,Y0,q);disc(K,X,Y0,q*.45+1);disc('#3a3f63',X,Y0,q*.45);for(let i=0;i<3;i++){const b=a+i/3*TAU;r(K,X+Math.cos(b)*q*.72-.5,Y0+Math.sin(b)*q*.72-.5,2,2);}}
 // position along a list of [time,x,y] keys; "hop" adds an arc between two keys
 function keys(k,u){let i=0;while(i<k.length-2&&u>k[i+1][0])i++;const a=k[i],b=k[i+1],t=seg(u,a[0],b[0]);return[mix(a[1],b[1],t),mix(a[2],b[2],b[4]?t*t:t)-(b[3]||0)*4*t*(1-t)];}
 let flip=false,sd=0;// each run may be mirrored and has its own seed
@@ -32,10 +30,6 @@ const F={
   const gy=mix(H+26,H-9,seg(u,.7,.95));r(K,0,gy-1,W,1);r(G,0,gy,W,30);for(let i=0;i<W;i+=9)r('#18a04f',i,gy+2,3,1);
   const s=Math.sin(u*13)*(1-seg(u,.8,.95)),X=W/2+s*17,Y0=u<.12?mix(-8,16,es(u/.12)):mix(16,H-14,es(cl((u-.12)/.83))),open=es(seg(u,.1,.2)),fold=seg(u,.94,1);
   const cw=15*open*(1-fold*.4),cy=Y0-19*open+fold*8,cx=X-s*5;if(open>.1){for(const q of[-1,-.35,.35,1])line(K,cx+q*cw,cy+2,X+q*3,Y0-4);for(let i=-Math.round(cw);i<=cw;i++){const h=Math.round(Math.sqrt(1-(i/(cw+.01))**2)*9);r(K,cx+i,cy-h,1,h+3);if(Math.abs(i)<cw-1)r(Math.floor((i+30)/6)%2?R:WH,cx+i,cy-h+1,1,h);}}ball(c,X,Y0,s*.5);},
- // squeezed down between big clock gears, tooth by tooth
- gears(u,ms,c){r('#3b2a5c',0,0,W,H);for(let i=0;i<W;i+=14)for(let j=0;j<H;j+=14)r('#46336c',i+(j/14%2)*7,j,6,6);const st=Math.floor(u*20)+es(cl((u*20%1)*1.8)),a=st*.32;
-  gear('#d98f2b',26,14,13,10,a);gear('#b8c4e0',59,33,12,10,-a+.3);gear(Y,91,13,11,9,a);gear('#e0653a',22,54,13,10,-a);gear('#6bd0c0',93,52,14,11,a*.8);gear(PK,58,-6,8,7,a);
-  const p=keys([[0,42,-7],[.12,42,9],[.3,45,19],[.46,42,34],[.58,41,41],[.74,57,52,3],[.88,57,57],[1,57,H+8]],u);ball(c,p[0]+(Math.floor(u*40)%2&&u<.7?1:0),p[1],a*2);slot();if(Math.floor(u*20)!==Math.floor((u-.012)*20)){r(WH,p[0]+8,p[1]-5,2,2);r(WH,p[0]-9,p[1]+3,2,2);}},
  // pachinko: bounces from pin to pin, a new way down every time
  pachinko(u,ms,c){r('#0f1b5c',0,0,W,H);for(let j=0;j<5;j++)for(let i=0;i<9;i++){const X=9+i*12+(j%2?6:0);if(X<W-4){odisc((Math.floor(ms/200)+i+j)%4?Y:'#fff',X,15+j*10,1.4);}}
   for(let i=0;i<6;i++)r(K,i*W/5-1,H-9,2,9);for(let i=0;i<5;i++)r([R,B,Y,B,R][i],i*W/5+2,H-2,W/5-4,2);
@@ -52,39 +46,39 @@ const F={
   if(beam>0){for(let j=0;j<H-26;j++){const w=(5+j*.28)*beam;r((j+Math.floor(ms/60))%6<3?'#c6ffd2':'#8dfcae',X-w,Y0+6+j,w*2,1);}}
   const by=u<.55?Y0-6:mix(Y0-2,H-13,es(seg(u,.6,.86)));if(u<.55)ball(c,X,by,Math.sin(u*9)*.4,4);
   for(let i=-15;i<=15;i++){const h=Math.sqrt(1-(i/15.5)**2)*4;r(K,X+i,Y0-h-1,1,h*2+3);r('#b8c4e0',X+i,Y0-h,1,h*2+1);}for(let i=-2;i<=2;i++)disc((i+Math.floor(ms/140)+9)%3?Y:R,X+i*5.5,Y0+1,1);x.globalAlpha=.35;disc('#d8f7ff',X,Y0-5,7);x.globalAlpha=1;if(u>=.55)ball(c,X>W?W/2:u>.88?W/2:X,u>.88?H-13:by,u*8);},
- // sinks through the deep past fish, an octopus and bubbles
+ // sinks through the deep past fish, a jellyfish and bubbles
  deepsea(u,ms,c){sky('#1fb0e8','#148fd0','#0d6db3','#0a4f92','#083a73');for(let i=0;i<4;i++){const q=(i*30+ms*.004)%(W+30)-15;x.globalAlpha=.12;for(let j=0;j<40;j++)r('#fff',q-j*.4,j,6,1);x.globalAlpha=1;}
   const F1=['  kkkk  k',' kooookko','kokooooow',' kooookko','  kkkk  k'],F2=['  kkkk  k',' kyyyykky','kykyyyyyw',' kyyyykky','  kkkk  k'];const f=(ms*.025)%(W+24);art(F1,W+6-f,16+rnd(1)*8);art(F2,f-16,38+rnd(2)*8,true);
   r(K,0,H-7,W,1);r('#e8c37a',0,H-6,W,6);for(let i=0;i<5;i++){const X=6+i*24+rnd(i)*8;for(let j=0;j<9;j++)r(G,X+Math.sin(ms*.004+j*.7+i)*1.5,H-7-j,2,1);}
-  const ox=90,oy=H-16;for(let i=0;i<4;i++)for(let j=0;j<7;j++)r('#c23a7a',ox-6+i*4+Math.sin(ms*.006+j*.8+i)*1.4,oy+4+j,2,1);odisc(PK,ox,oy,6);r(K,ox-3,oy-1,2,2);r(K,ox+2,oy-1,2,2);
+  // a jellyfish: the bell squeezes and lets go, and everything below it trails half a beat behind
+  {const T=ms*.0024,sq=(Math.sin(T)+1)/2,jx=90+Math.sin(ms*.0004)*4,jy=27-Math.sin(T-.9)*2.500,rx=8.500-sq*1.800,ry=7+sq*1.500;
+   for(let i=0;i<6;i++){const X=jx-rx*.8+i*rx*.32;for(let q=0;q<17+(i%3)*4;q++){x.globalAlpha=.75*(1-q/26);r(i%2?'#ffd0f2':'#f7a6e0',X+Math.sin(T*1.1-q*.3+i*.7)*(q*.13)-(X-jx)*q*.012,jy+q,1,1);}}
+   for(const m of[-1,1])for(let q=0;q<11;q++){x.globalAlpha=.8*(1-q/16);r('#ffe3f8',jx+m*1.500-1+Math.sin(T-q*.5+m)*1.200,jy+q,2+(q%3===0?1:0),1);}
+   for(let v=0;v<=ry;v++){const w=rx*Math.sqrt(1-(v/(ry+.4))**2);x.globalAlpha=.62;r('#f58fd6',jx-w,jy-v,w*2+1,1);x.globalAlpha=.5;if(v<ry-2)r('#ffc4ee',jx-w*.55,jy-v,w*1.100,1);x.globalAlpha=.95;r('#ffd9f5',jx-w,jy-v,1,1);r('#ffd9f5',jx+w,jy-v,1,1);}
+   x.globalAlpha=.95;r('#ffd9f5',jx-rx*.35,jy-ry,rx*.7+1,1);for(let i=-3;i<=3;i++)r(i%2?'#ffd9f5':'#f58fd6',jx+i*rx*.29-1,jy+(i%2?1:0),2,1);r('#fff',jx-rx*.45,jy-ry*.65,2,1);r('#fff',jx-rx*.45-1,jy-ry*.65+1,1,2);x.globalAlpha=1;}
   const X=48+Math.sin(u*10)*13,Y0=mix(-8,H-12,u<.06?u*2.6:cl(.16+(u-.06)*.9)),spl=1-seg(u,.02,.12);if(u>.02&&spl>0)for(let i=0;i<6;i++)r(WH,X+(i-2.5)*5,3+Math.abs(i-2.5)*2-spl*4,2,2);for(let i=0;i<7;i++){const t=(ms*.0009+i/7)%1;const by=Y0-8-t*30;if(by>0){x.fillStyle='#c9f2ff';const bx=Math.round(X+Math.sin(t*9+i)*4+(i%3-1)*3),yy=Math.round(by),z=1+i%2;x.fillRect(bx,yy-z,z,1);x.fillRect(bx-z,yy,1,z);x.fillRect(bx+z,yy,1,z);x.fillRect(bx,yy+z,z,1);}}ball(c,X,Y0,Math.sin(u*10)*.7);},
- // through the factory: belts, a stamp and a robot arm
- factory(u,ms,c){r('#54608c',0,0,W,H);for(let i=0;i<W;i+=19){r('#4a5580',i,0,1,H);}for(let j=8;j<H;j+=17)r('#4a5580',0,j,W,1);const belt=(X,Y0,w,d)=>{box('#2b2f4a',X,Y0,w,5);for(let i=0;i<w;i+=6)r('#6f7fb0',X+((i+d*ms*.02)%w+w)%w,Y0+1,3,1);for(let i=3;i<w;i+=8)odisc(GY,X+i,Y0+3,1);};
-  belt(0,23,74,1);belt(38,44,76,-1);belt(0,63,66,1);const st=Math.sin(cl((u-.16)/.1)*Math.PI);box(GY,41,-2,5,6+st*4);box(Y,36,3+st*4,15,4);for(let i=0;i<15;i+=4)r(K,36+i,4+st*4,2,2);
-  const p=keys([[0,8,-8],[.08,8,17,0,1],[.18,42,17],[.24,44,17],[.38,72,17],[.46,82,38,5],[.66,47,38],[.72,38,38],[.8,28,57,4],[.9,54,57],[1,66,H+10,3]],u);const sq=u>.19&&u<.235;
-  const ax=94,arm=seg(u,.4,.46)*(1-seg(u,.5,.58)),hx=mix(104,90,arm),hy=mix(8,28,arm);line(K,108,0,hx,hy,5);line(OR,108,0,hx,hy,3);odisc(OR,hx,hy,3);line(K,hx-4,hy+3,hx-5,hy+7,2);line(K,hx+3,hy+3,hx+4,hy+7,2);
-  if(sq){for(let i=-8;i<=8;i++)r(K,p[0]+i,14,1,8);r(c,p[0]-7,15,15,3);r(WH,p[0]-7,19,15,2);}else ball(c,p[0],p[1],p[0]*.2);if(u>.235&&u<.32)art(['  y  ',' yyy ','yyyyy',' yyy ',' y y '],p[0]+8,6);},
- // shot out of a circus cannon through a hoop of fire into a net
- cannon(u,ms,c){r('#7a1230',0,0,W,H);for(let i=0;i<W;i+=16)r('#96183c',i,0,8,H);for(let i=0;i<W;i+=12){disc(Y,i+6,2,5);disc(R,i,2,5);}r(K,0,H-9,W,1);r('#d99a4e',0,H-8,W,8);
-  const fire=u>.24,a=-.72,cx=20,cy=H-17,kick=fire?Math.max(0,1-(u-.24)*12)*3:0;const T=seg(u,.24,.62);let X=cx+16+T*62,Y0=cy-14-Math.sin(T*Math.PI*.86)*36+T*10;
-  const hx=66,hy=17;for(let i=0;i<22;i++){const b=i/22*TAU,f=(Math.floor(ms/90)+i)%3;line(f?OR:Y,hx+Math.cos(b)*5,hy+Math.sin(b)*11,hx+Math.cos(b)*(6+f),hy+Math.sin(b)*(12+f),2);}
-  if(u<.13)ball(c,cx+10,mix(-8,cy-16,es(u/.13)),0);if(fire){if(T<1)ball(c,X,Y0,T*14);else{const q=seg(u,.62,1),b=Math.abs(Math.cos(q*Math.PI*2.5))*(1-q)*14;ball(c,97,H-21-b+q*q*22,14+q*3);}if(T<.5)for(let i=1;i<4;i++)r('#ffd9a0',X-i*6,Y0+i*4,3,3);}
-  const dx=Math.cos(a),dy=Math.sin(a);for(let q=-6;q<=16;q++){line(K,cx-kick+q*dx+dy*6,cy+q*dy-dx*6,cx-kick+q*dx-dy*6,cy+q*dy+dx*6,2);}for(let q=-5;q<=15;q++)line(q>11||q%8===2?Y:B,cx-kick+q*dx+dy*4.5,cy+q*dy-dx*4.5,cx-kick+q*dx-dy*4.5,cy+q*dy+dx*4.5,2);odisc(BR,cx-2,cy+7,5);disc(Y,cx-2,cy+7,1);
-  if(!fire&&u>.13){const f=seg(u,.13,.24);line(WH,cx-7,cy+2,cx-12+f*4,cy-6+f*6);r(Math.floor(ms/60)%2?Y:R,cx-13+f*5,cy-8+f*7,3,3);}if(fire&&u<.36){const f=seg(u,.24,.36);for(let i=0;i<6;i++)disc(i%2?WH:'#d8d2e8',cx+15+i*3+f*8*(i%3),cy-13-i*2-f*6+(i%2)*4,(1-f)*5);}
-  for(const q of[85,109]){r(K,q-1,H-20,3,14);}for(let i=86;i<109;i+=2)r(WH,i,H-16+Math.sin((i-86)/23*Math.PI)*3+(i%4?0:1),1,1),r(WH,i,H-13+Math.sin((i-86)/23*Math.PI)*3,1,1);},
- // the shop cat finds it, plays with it, and knocks it off the shelf
- cat(u,ms,c){r('#ffb3a0',0,0,W,H);for(let i=0;i<W;i+=12)for(let j=0;j<H;j+=12)r('#ffa28c',i+(j/12%2)*6,j,3,3);box('#79d7ff',76,6,28,20);r(WH,89,6,2,20);r(WH,76,15,28,2);cloud(78,9);box(BR,6,48,82,5);r('#a86038',6,48,82,1);r(K,14,54,3,9);r(K,76,54,3,9);
-  const bat=u>.3&&u<.72,k=(u-.3)/.105,b=bat?Math.abs(Math.sin(k*Math.PI)):0,hit=u>.72;let X,Y0;if(u<.3){const q=keys([[0,56,-8],[.14,56,41,0,1],[.22,54,41,8],[.3,50,41]],u);X=q[0];Y0=q[1];}else if(bat){X=50+Math.sin(k*2.1)*5;Y0=41-b*17;}else{const q=keys([[.72,50,41],[.84,88,41],[1,100,H+10,3,1]],u);X=q[0];Y0=q[1];}
-  const wag=Math.round(Math.sin(ms*.008)*3),paw=bat?(Math.floor(k)%2?-5:-2):hit&&u<.8?0:2,cx=20;for(let j=0;j<9;j++)r(K,cx-9-Math.sin(j*.35)*3+(j>5?wag*(j-5)*.3:0),42-j*1.6,3,3);
-  art(['   k      k    ','  kok    kok   ','  kookkkkook   ','  koooooooook  ',' kooooooooook  ',(ms%2600<140?' kookkooookkok ':' koowkoooowkok '),' koookkoookkok ',' koooopppooook ','  koowwkwwook  ','   kkoooookk   ','   kooooooook  ','  kooowwwooook ','  koowwwwwoook ','  koowwwwwoook ','  kooowwwooook ','  kkkkkkkkkkkk '],cx-5,32);
-  const px=Math.min(cx+27,hit&&u<.8?X-7:cx+15),py=41+paw;line(K,cx+7,43,px,py,5);line(OR,cx+7,43,px,py,3);r(WH,px-1,py-1,3,3);ball(c,X,Y0,X*.3+(bat?k*2:0));if(hit&&u<.78)art(['k k k',' kkk ','kkkkk',' kkk ','k k k'],X+8,34);if(u>.86){r(K,cx+17,22,9,9);r(WH,cx+18,23,7,7);r(K,cx+21,24,2,3);r(K,cx+21,28,2,1);}},
- // rides a balloon-launched rocket: up, round the moon, and home
- rocket(u,ms,c){sky('#08071f','#0f0d33','#171449','#211c60');stars(ms,34);const mx=78,my=22;odisc('#e9e4d4',mx,my,10);disc('#c9c2ab',mx-3,my-3,2);disc('#c9c2ab',mx+4,my+2,3);r('#c9c2ab',mx-5,my+5,2,1);r(K,0,H-6,W,1);r('#5a4fb0',0,H-5,W,5);
-  const t=u;let X,Y0,A;if(t<.2){X=22;Y0=mix(H-14,H-14,1)-0;A=0;}else if(t<.42){const q=es(seg(t,.2,.42));X=mix(22,mx-20,q);Y0=mix(H-14,my,q);A=q*.5;}else if(t<.68){const b=Math.PI+seg(t,.42,.68)*TAU*.86;X=mx+Math.cos(b)*20;Y0=my+Math.sin(b)*17;A=b+Math.PI;}else{const q=es(seg(t,.68,.94));const b=Math.PI+TAU*.86;X=mix(mx+Math.cos(b)*20,W/2,q);Y0=mix(my+Math.sin(b)*17,H-15,q);A=mix(b+Math.PI,TAU,cl(q*1.6));}
-  if(t<.12)ball(c,22,mix(-8,H-26,es(t/.12)),0,4);const fx=Math.sin(A),fy=-Math.cos(A),sx=-fy,sy=fx,burn=t>.16&&t<.95;if(burn)for(let i=0;i<5;i++)disc([WH,Y,Y,OR,R][i],X-fx*(9+i*2.4),Y0-fy*(9+i*2.4)+(ms/50+i)%2,3-i*.5);
-  for(const q of[-1,1]){line(K,X-fx*6+sx*q*4,Y0-fy*6+sy*q*4,X-fx*9+sx*q*7,Y0-fy*9+sy*q*7,4);line(R,X-fx*6+sx*q*4,Y0-fy*6+sy*q*4,X-fx*9+sx*q*7,Y0-fy*9+sy*q*7,2);}
-  for(let q=-8;q<=10;q++){const w=q>4?5-(q-4)*.8:5;line(K,X+fx*q+sx*w,Y0+fy*q+sy*w,X+fx*q-sx*w,Y0+fy*q-sy*w,2);}for(let q=-7;q<=9;q++){const w=q>4?3.8-(q-4)*.75:3.8;if(w>0)line(q>5?R:WH,X+fx*q+sx*w,Y0+fy*q+sy*w,X+fx*q-sx*w,Y0+fy*q-sy*w,1.6);}
-  if(t>=.12)ball(c,X+fx*1,Y0+fy*1,A,3);if(t<.2)for(const q of[-1,1])r(K,22+q*9,H-20,2,14);if(t>.92)for(let i=0;i<6;i++)disc('#c9c4e8',W/2+(i-2.5)*7*seg(t,.92,1),H-7,2);}
+ // the shop cat watches it land, pats it twice, then slowly, on purpose, pushes it off the shelf
+ cat(u,ms,c){r('#2d3357',0,0,W,H);for(let i=0;i<W;i+=16)r('#333a63',i,0,8,H);
+  box('#8fd3f5',78,7,26,24);cloud(80+(ms*.0015)%6,12);r('#f4e6cf',90,7,2,24);r('#f4e6cf',78,18,26,2);for(const q of[[76,5,30,2],[76,31,30,2],[76,5,2,28],[104,5,2,28]])r('#f4e6cf',...q);
+  x.save();x.translate(12,0);box('#a8633a',4,48,58,4);r('#c98052',4,48,58,1);r('#5e3320',10,53,3,5);r('#5e3320',52,53,3,5);
+  // what it is doing: look, pat, pat, push, lean over the edge to watch it fall, sit back pleased
+  const pat=a=>Math.sin(seg(u,a,a+.09)*Math.PI),push=es(seg(u,.56,.74)),back=es(seg(u,.88,.96)),lean=push*(1-back),down=es(seg(u,.75,.8))*(1-back);
+  const bx=u<.2?48:48+seg(u,.36,.42)*2+seg(u,.48,.54)*2+push*11,fall=seg(u,.74,.9);
+  const by=u<.13?mix(-8,42,(u/.13)**2):u<.2?42-Math.sin(seg(u,.13,.2)*Math.PI)*5:42,X=bx+fall*9,Y0=by+(fall>.12?((fall-.12)/.88)**2*36:0);
+  const E=[],S=[];// ellipses [x,y,rx,ry] and strokes [x0,y0,x1,y1,width]; drawn dark one pixel larger first, so it all gets one outline
+  const lx=lean*6,ly=lean*3,hx=29+lx*1.3+down*3+seg(u,.2,.26)*1,hy=20+ly+down*3+(u<.13?-1:0)+Math.sin(ms*.003)*.5;
+  let tx=12,ty=45,a=Math.PI*1.02;const sway=Math.sin(ms*.0036)*.085+(u>.5&&u<.75?Math.sin(ms*.013)*.05:0);for(let i=0;i<13;i++){const nx=tx+Math.cos(a)*2.1,ny=ty+Math.sin(a)*2.1;S.push([tx,ty,nx,ny,i>10?3:4]);tx=nx;ty=ny;a+=.16+sway*(i/9);}
+  E.push([20,39.5,9.5,8],[25+lx*.6,33+ly*.6,7,9.5],[hx,hy,9,7]);S.push([15,46,24,46,3],[26+lx*.4,38,27+lx*.4,46,4]);
+  const reach=Math.max(pat(.33),pat(.45),lean>0&&u<.8?1:0),px=mix(31,Math.min(X-7,58),reach),py=mix(46,u<.55?37+(1-Math.max(pat(.33),pat(.45)))*4:42,reach);S.push([29+lx*.7,34+ly*.6,mix(30,(29+lx*.7+px)/2,reach),mix(40,40,reach),4],[mix(30,(29+lx*.7+px)/2,reach),40,px,py,4]);
+  const ell=(q,e,g)=>{x.fillStyle=q;for(let j=-Math.ceil(e[3]+g);j<=e[3]+g;j++){const w=(e[2]+g)*Math.sqrt(Math.max(0,1-(j/(e[3]+g+.001))**2));x.fillRect(Math.round(e[0]-w),Math.round(e[1]+j),Math.round(w*2)+1,1);}};
+  const ear=(q,g)=>{for(const m of[-1,1])for(let j=0;j<7+g;j++){const w=(j+1)*.62+g*.8;r(q,hx+m*5.6-w+m*(6-j)*.18,hy-12-g+j,w*2,1);}};
+  const O='#f28c28',O2='#cf6a14',CR='#fff3df';ear(K,1);S.forEach(l=>line(K,l[0],l[1],l[2],l[3],l[4]+2));E.forEach(e=>ell(K,e,1));ear(O,0);S.forEach(l=>line(O,l[0],l[1],l[2],l[3],l[4]));E.forEach(e=>ell(O,e,0));
+  // tabby stripes, cream chest, muzzle and socks
+  for(const q of[3,6,9])if(S[q])line(O2,S[q][0]-1,S[q][1],S[q][0]+1,S[q][1],3);for(let i=0;i<3;i++)line(O2,13+i*4,34+i%2,15+i*4,39+i%2,1.2);ell(CR,[28+lx*.8,31+ly*.6,2.6,4.5],0);for(const q of[-3,0,3])r(O2,hx+q-.5,hy-6,1,q?2:3);
+  for(const m of[-1,1])r(PK,hx+m*5.8-.5,hy-8.500,2,3);ell(CR,[hx+1.5,hy+3.4,4,2.4],0);r(CR,px-1.500,py-1,4,3);r(CR,25+lx*.4,45,4,2);r(CR,21,45,4,2);
+  const shut=back>.5||ms%3100<130,ex=hx+1+(down?1:0),ey=hy-1+(down?1:0);for(const m of[-1,1]){const q=Math.round(ex+m*3.8)-1;if(shut){r(K,q-.5,ey+1,3,1);}else{r('#d8f07a',q-.5,ey-1,3,3);r(K,q+(u>.13?.5:0),ey-1+(down||u>.13?.5:0),1.500,3);}}
+  r('#e8607a',hx+1,hy+2,2,1);r(K,hx+1.500,hy+3,1,1);r(K,hx,hy+4,1,1);r(K,hx+3,hy+4,1,1);x.globalAlpha=.6;for(const j of[3,5]){r(CR,hx+7,hy+j,5,1);r(CR,hx-9,hy+j,4,1);}x.globalAlpha=1;
+  ball(c,X,Y0,(X-48)*.2+fall*2+(pat(.36)-pat(.48))*.25);x.restore();},
 };
 const NAMES=Object.keys(F);
 function pick(){let bag=[];try{bag=(JSON.parse(localStorage.getItem('rc_show_bag'))||[]).filter(n=>F[n]);}catch(e){}
@@ -95,10 +89,15 @@ function pick(){let bag=[];try{bag=(JSON.parse(localStorage.getItem('rc_show_bag
 function draw(kind,u,ms,c,accent){x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;
  if(kind==='off'){r('#0b0c18',0,0,W,H);return;}
  if(kind==='wake'){r('#0b0c18',0,0,W,H);const w=es(cl(u*2))*W/2,h=Math.max(1,es(cl(u*2-1))*H/2);r('#dff3ff',W/2-w,H/2-h,w*2,h*2);return;}
- if(kind==='idle'){// waiting for a token: the capsules queue up and hop
-  r(DK,0,0,W,H);for(let i=0;i<W+12;i+=12)for(let j=0;j<H+12;j+=12)if((i+j)/12%2)r('#2b2f4a',i-(ms*.006)%24,j,12,12);r(K,0,H-13,W,1);r(accent,0,H-12,W,12);for(let i=0;i<W;i+=10)r(K,i+(ms*.01)%10,H-6,5,1);
-  [R,Y,B,G,PK].forEach((q,i)=>{const h=Math.abs(Math.sin(ms*.0045-i*.6))*18;ball(q,15+i*21,H-19-h,Math.sin(ms*.0045-i*.6)*.6);});return;}
- if(kind==='out'){// here it comes: arrows down to the flap
+ if(kind==='idle'){// waiting for you: one mystery capsule. u is how far the dial has been turned; the further, the more it shakes
+  r('#12142a',0,0,W,H);for(let i=0;i<26;i++){const q=(Math.sin(i*12.9)*43758.5)%1,v=Math.abs(q),t=(Math.sin(ms*.0016+i*2.1)+1)/2;if(t>.35)r(t>.8?'#8b97c4':'#343a66',(i*41)%W,(v*H*1.7+i*7)%H,1,1);}
+  const q=19,a=Math.sin(ms*.0016)*.16+(u>0?Math.sin(ms*.045)*u*.22:0),X=W/2+(u>0?Math.sin(ms*.06)*u*2:0),Y0=H/2-2+Math.sin(ms*.0021)*1.6-(u>0?Math.abs(Math.sin(ms*.03))*u*2:0),s=Math.sin(a),k=Math.cos(a);
+  const w=15-Math.sin(ms*.0021)*1.5;for(let j=-2;j<=2;j++){const e=w*Math.sqrt(1-(j/2.6)**2);r('#0a0b1a',W/2-e,H-7+j,e*2,1);}
+  x.fillStyle=K;for(let j=-q-1;j<=q+1;j++)for(let i=-q-1;i<=q+1;i++){const d=Math.sqrt(i*i+j*j);if(d>q+.9)continue;const v=i*s-j*k,h=i*k+j*s,rim=d>q-.5;let col=rim||Math.abs(v)<1.2?K:v>0?accent:WH;
+   if(!rim&&Math.abs(v)>=1.2){if(d>q-4&&i+j*1.3>6)col=v>0?'#00000000':'#d9d3c6';if((i+11)**2/5+(j+9)**2/9<1)col='#fff';}
+   if(col==='#00000000'){x.fillStyle=accent;x.fillRect(Math.round(X)+i,Math.round(Y0)+j,1,1);x.fillStyle='rgba(0,0,0,.22)';}else x.fillStyle=col;x.fillRect(Math.round(X)+i,Math.round(Y0)+j,1,1);}
+  x.save();x.translate(Math.round(X),Math.round(Y0));x.rotate(a);x.fillStyle=K;['.#####.','##...##','##...##','....##.','...##..','...##..','.......','...##..','...##..'].forEach((z,j)=>[...z].forEach((g,i)=>{if(g==='#')x.fillRect(i-3,j-14,1,1);}));x.restore();return;}
+ if(kind==='out'){// here it comes: arrows down to the slide
   r(accent,0,0,W,H);for(let i=0;i<9;i++)for(let j=0;j<6;j++)if((i+j)%2)r('rgba(0,0,0,.12)',i*13,j*13,13,13);for(let k=0;k<3;k++){const y=((ms*.045+k*24)%72)-14;for(let i=0;i<15;i++)r(K,W/2-15+i,y+i-1,31-i*2,3);for(let i=0;i<12;i++)r(WH,W/2-12+i,y+i,25-i*2,1);}return;}
  if(kind==='win'){sky(R,OR,Y);for(let i=0;i<16;i++){const a=i/16*TAU+ms*.0006;if(i%2){for(let q=8;q<80;q+=2)r('rgba(255,255,255,.35)',W/2+Math.cos(a)*q-q*.06,H/2+Math.sin(a)*q-q*.06,1+q*.13,1+q*.13);}}
   for(let i=0;i<26;i++)r([WH,B,G,PK,K][i%5],(i*29+Math.sin(ms*.003+i)*5+W)%W,(i*17+ms*.035)%(H+6)-3,3,2);

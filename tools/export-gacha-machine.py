@@ -2,11 +2,11 @@
 import json,base64,struct,sys,numpy as np,fast_simplification as fs
 b=json.load(open('/home/claude/cad-1363/built.json'))
 STEEL='steel'
-MAT={'foot':'foot','cabinet':'body','back_wall':'body','deck':'body','bin_tray':'body','drum_back':'body','lower_door':'cream','control_panel':'cream','right_cheek':'cream','left_cheek':'cream','display_bezel':'dark','card_pad':'dark','scene_bezel':'dark','pocket':'dark',
- 'coin_plate':'brushed','dial_plate':'brushed','crank':'crank','crank_cap':STEEL,'wheel':'white','catch_tray':'white','drum':'drum','right_bearing':'iron','left_bearing':'iron','flap':'crank',
- 'lit_card_mark':'litA','lit_sign':'litB','lit_hoop_right':'litB','lit_hoop_left':'litB','drum_light':'barB','bin_light':'barC','bin_glass':'glass','drum_glass':'glass'}
-NODE={'flap':'flap','crank':'crank','crank_cap':'crank','drum':'drum','wheel':'wheel'}
-PIV={'flap':(0,-268,213),'crank':(0,-275,690),'drum':(0,0,1515),'wheel':(0,0,841)}
+MAT={'foot':'foot','cabinet':'body','back_wall':'body','deck':'body','bin_tray':'body','drum_back':'body','lower_door':'cream','control_panel':'cream','right_cheek':'cream','left_cheek':'cream','display_bezel':'dark','card_pad':'dark','scene_bezel':'dark','pocket':'white',
+ 'coin_plate':'brushed','dial_plate':'brushed','crank':'crank','crank_cap':STEEL,'wheel':'white','catch_tray':'white','drum':'drum','right_bearing':'iron','left_bearing':'iron',
+ 'lit_card_mark':'litA','lit_sign':'litB','lit_hoop_right':'litB','lit_hoop_left':'litB','drum_light':'barB','bin_light':'barC','exit_light':'barC','bin_glass':'glass','drum_glass':'glass'}
+NODE={'crank':'crank','crank_cap':'crank','drum':'drum','wheel':'wheel'}
+PIV={'crank':(0,-275,690),'drum':(0,0,1515),'wheel':(0,0,841)}
 CUT={'crank_cap':300,'screw':420,'lit_hoop_right':1100,'lit_hoop_left':1100,'lock':260,'hinge':200,'bearing':400,'x':1}
 dec=lambda s,t:np.frombuffer(base64.b64decode(s),t)
 def crease(V,F,ang=38):
@@ -120,7 +120,7 @@ cv2.imwrite('/home/claude/ao.webp',img,[cv2.IMWRITE_WEBP_QUALITY,82]);cv2.imwrit
 FG=128;gx,gz=np.meshgrid((np.arange(FG)+.5)/FG*3000-1500,(np.arange(FG)+.5)/FG*3000-1500);fp=np.c_[gx.ravel(),np.full(FG*FG,.2),gz.ravel()];fa=ao(fp,np.tile([0,1.,0],(len(fp),1)),96,1800.).reshape(FG,FG)
 cv2.imwrite('/home/claude/ao-floor.webp',(fa*255).astype('u1'),[cv2.IMWRITE_WEBP_QUALITY,88])
 sp=trimesh.creation.icosphere(1,1).vertices;cao=np.array([ao(c+sp*37.6,sp,24,300.).mean() for c in CC]);print('caps',cao.min(),cao.max())
-head={'q':.05,'o':1000,'pivots':PIV,'meshes':[]};blob=b'';tot=0
+head={'q':.05,'o':1000,'pivots':PIV,'meshes':[],'roll':json.load(open('/home/claude/rollout.json'))};blob=b'';tot=0
 for (node,mat,nm),(P,N,I,uv) in g2.items():
     assert len(P)<65536
     q=np.round((P+1000)/.05);assert q.min()>=0 and q.max()<65536
