@@ -101,7 +101,7 @@ app.use(express.json());
 // Blocks every HTML page except login/signup until there's a session. APIs,
 // /audio and /upload check req.user themselves so they can 401 with JSON
 // instead of redirecting. Not indexed: see public/robots.txt.
-const PUBLIC_PAGES = new Set(['/login.html', '/favicon.ico', '/robots.txt']);
+const PUBLIC_PAGES = new Set(['/login.html', '/privacy', '/privacy.html', '/favicon.ico', '/robots.txt']);
 const ASSET_EXT = /\.(css|js|png|jpg|jpeg|gif|svg|ico|wav|mp3|glb|woff2?|map)$/i;
 app.use((req, res, next) => {
   if (!MULTI_TENANT) return next();
@@ -294,6 +294,7 @@ app.get('/drive-audio/:fileId', auth.requireAuth, async (req, res) => {
 const driveLib = MULTI_TENANT ? require('./drive-library')(googleAuth.driveForUser, { isLinkError: googleAuth.isLinkError, onUnlinked: auth.clearDriveRefreshToken }) : null;
 if (driveLib) { app.locals.driveLib = driveLib; app.use(driveLib); }
 
+app.get('/privacy', (req, res) => res.sendFile(path.join(__dirname, 'public', 'privacy.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Album uploader utility

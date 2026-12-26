@@ -12,6 +12,7 @@ const TARGETS = [
   { src: 'flat-player.html',   out: path.join(__dirname, 'public', 'flat-player.html') },
   { src: 'flat-upload.html',   out: path.join(__dirname, 'public', 'flat-upload.html') },
   { src: 'login.html',         out: path.join(__dirname, 'public', 'login.html') },
+  { src: 'privacy.html',       out: path.join(__dirname, 'public', 'privacy.html') },
   { src: 'flat-launch.html',   out: path.join(__dirname, 'public', 'flat-launch.html') },
 ];
 
