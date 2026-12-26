@@ -89,7 +89,7 @@ function rulerSet(){const pb=$('#pb');if(!pb)return;const tot=totT(),k=String(Ma
 
 /* ---------- render ---------- */
 function covHTML(){const a=album;
- if(a._gacha){const cs=(a._covers||[]).slice(0,4);return `<div class="cov mos" data-a="cov">${[0,1,2,3].map(i=>cs[i]?`<img src="${esc(cs[i])}" alt="" onerror="this.outerHTML='<i></i>'">`:'<i></i>').join('')}</div>`;}
+ if(a._gacha)return mosHTML(a._mid,a._covers,'data-a="cov"');
  return `<div class="cov ${a.cover?'':'nocov'}" data-t="${esc(a.title)}" data-a="cov">${a.cover?`<img src="${location.origin}${esc(a.cover)}" alt="" onerror="this.parentNode.classList.add('nocov');this.remove()">`:''}</div>`;}
 function playerHTML(){const a=album,t=ttl(),n=a.tracks.length,tot=totT();
  const sub=a._gacha?[t.artist,t.albumTitle].filter(Boolean).join(' · '):(a.artist||'');
@@ -117,7 +117,7 @@ function tlHTML(){const a=album,isMix=!!a._gacha;return a.tracks.map((t,i)=>{con
 let dragging=false,dragLate=false; // a redraw replaces the ruler and volume bars, so it waits until the finger lifts
 function dragEnd(){dragging=false;if(dragLate){dragLate=false;render(true);}}
 function render(keepScroll){if(!album)return;if(dragging&&keepScroll){dragLate=true;return;}const tl=$('#tl'),sc=tl?tl.scrollTop:0;$('#phone').classList.toggle('playing',isPlaying);$('#phone').style.setProperty('--bpm','.6s');
- $('#app').innerHTML=playerHTML();$('#tl').innerHTML=tlHTML();if(keepScroll)$('#tl').scrollTop=sc;drawVol();rulerSet();{const fr=isPlaying?buddy.play:buddy.pause;drawBuddy($('#bot'),fr[bfr%fr.length]);}}
+ $('#app').innerHTML=playerHTML();mosFill();$('#tl').innerHTML=tlHTML();if(keepScroll)$('#tl').scrollTop=sc;drawVol();rulerSet();{const fr=isPlaying?buddy.play:buddy.pause;drawBuddy($('#bot'),fr[bfr%fr.length]);}}
 function upd(){if(!$('#pb'))return;rulerSet();const bt=$('#bt');if(bt)bt.textContent=mm(curT());const bb=$('#btt');if(bb)bb.textContent='/'+mm(totT());}
 function showError(msg){let e=$('#err');if(!e){e=document.createElement('div');e.id='err';e.className='st-err';$('#phone').appendChild(e);}e.innerHTML=`<b>ERROR</b><span>${esc(msg)}</span>${keyCap('l','lib','library','data-a="back"')}`;e.className='st-err on';}
 
@@ -182,7 +182,7 @@ async function loadAlbum(){
   try{const pl=JSON.parse(raw);sessionStorage.removeItem('gachaPlaylist');
    const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):'';
    album={title:pl.name,artist:[pl.mood,pl.speed,pl.setting].map(cap).join(' · '),cover:null,mood:pl.mood||'',setting:pl.setting||'',vibe:vibeOf(pl),
-    tracks:pl.tracks.map(t=>({title:t.title,url:t.url,duration:t.duration||0,artist:t.artist,albumTitle:t.albumTitle})),_gacha:true,_covers:pl.covers||[]};
+    tracks:pl.tracks.map(t=>({title:t.title,url:t.url,duration:t.duration||0,artist:t.artist,albumTitle:t.albumTitle})),_gacha:true,_mid:pl.id||pl.name,_covers:pl.covers||[]};
    dbg(`gacha playlist loaded: "${album.title}" (${album.tracks.length} tracks)`);return true;}
   catch(e){dbg('gacha playlist parse error: '+e.message);}}
  const id=getAlbumId();if(!id||id==='gacha'){showError('No album specified.');return false;}

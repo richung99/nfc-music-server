@@ -9,12 +9,14 @@ function _mosaicHash(str) {
   return h >>> 0;
 }
 
+// mulberry32: evenly spread, so shards don't bunch up in one corner
 function _mosaicRand(seed) {
-  let s = typeof seed === 'string' ? _mosaicHash(seed) : (seed | 0);
+  let a = typeof seed === 'string' ? _mosaicHash(seed) : (seed | 0);
   return () => {
-    s = Math.imul(s ^ (s >>> 16), 0x45d9f3b);
-    s = Math.imul(s ^ (s >>> 16), 0x45d9f3b);
-    return ((s ^ (s >>> 16)) >>> 0) / 0xffffffff;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -33,39 +35,30 @@ function _clipPolygon(poly, nx, ny, d) {
   return out;
 }
 
+const _polyArea = poly => {
+  let a = 0;
+  poly.forEach(([x1, y1], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; a += x1 * y2 - x2 * y1; });
+  return Math.abs(a) / 2;
+};
+
+// Every shard is returned, biggest first; together they fill the square.
 function _buildVoronoiPolygons(n, seedStr, size) {
-  const r = _mosaicRand(seedStr);
-  const candidates = n * 2;
-  const pts = [];
-  for (let i = 0; i < candidates; i++) pts.push([r() * size, r() * size]);
-
-  const square = [[0,0],[size,0],[size,size],[0,size]];
-  const allPolys = pts.map((p, i) => {
-    let poly = [...square];
-    for (let j = 0; j < candidates; j++) {
-      if (i === j || !poly.length) continue;
-      const q = pts[j];
-      const mx = (p[0]+q[0])/2, my = (p[1]+q[1])/2;
-      const nx = p[0]-q[0], ny = p[1]-q[1];
-      poly = _clipPolygon(poly, nx, ny, nx*mx+ny*my);
-    }
-    return poly;
-  });
-
-  return allPolys
-    .map(poly => {
-      if (!poly.length) return null;
-      let a = 0;
-      for (let i = 0; i < poly.length; i++) {
-        const [x1,y1]=poly[i],[x2,y2]=poly[(i+1)%poly.length];
-        a += x1*y2-x2*y1;
+  const r = _mosaicRand(seedStr), count = Math.min(20, Math.max(8, Math.round(n * 1.4)));
+  let pts = Array.from({ length: count }, () => [r() * size, r() * size]), polys = [];
+  for (let pass = 0; pass < 2; pass++) {
+    polys = pts.map((p, i) => {
+      let poly = [[0, 0], [size, 0], [size, size], [0, size]];
+      for (let j = 0; j < count && poly.length; j++) {
+        if (i === j) continue;
+        const q = pts[j], nx = q[0] - p[0], ny = q[1] - p[1];
+        poly = _clipPolygon(poly, nx, ny, nx * (p[0] + q[0]) / 2 + ny * (p[1] + q[1]) / 2);
       }
-      return { poly, area: Math.abs(a)/2 };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.area - a.area)
-    .slice(0, n)
-    .map(x => x.poly);
+      return poly;
+    });
+    // once, nudge each point to the middle of its shard: no slivers, still irregular
+    if (!pass) pts = pts.map((p, i) => polys[i].length ? [0, 1].map(k => polys[i].reduce((a, q) => a + q[k], 0) / polys[i].length) : p);
+  }
+  return polys.filter(q => q.length > 2).sort((a, b) => _polyArea(b) - _polyArea(a));
 }
 
 // Draw one polygon region using a loaded image
@@ -105,28 +98,21 @@ function buildMosaic(covers, size, seed) {
     img.src = url;
   });
 
-  return Promise.all(covers.map(loadImg)).then(imgs => {
-    // Draw each region
+  return Promise.all(covers.map(loadImg)).then(loaded => {
+    const imgs = loaded.filter(Boolean);
+    // Biggest shards first, so every album gets a good piece before any repeats
     polys.forEach((poly, i) => {
-      const img = imgs[i % imgs.length];
-      if (img) {
-        _drawRegion(ctx, poly, img, size);
-      } else {
-        // Fallback: fill with dark color so no transparent holes
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(poly[0][0], poly[0][1]);
-        for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i][0], poly[i][1]);
-        ctx.closePath();
-        ctx.fillStyle = '#1a1a1a';
-        ctx.fill();
-        ctx.restore();
-      }
+      if (imgs.length) { _drawRegion(ctx, poly, imgs[i % imgs.length], size); return; }
+      ctx.beginPath();
+      poly.forEach((q, k) => ctx[k ? 'lineTo' : 'moveTo'](q[0], q[1]));
+      ctx.closePath();
+      ctx.fillStyle = ['#2b2f6b', '#7a2d6b', '#23544f', '#6b4a2b', '#3d3f52'][i % 5];
+      ctx.fill();
     });
 
     // Draw seams on top
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.lineWidth = Math.max(1.5, size / 95);
     ctx.lineJoin = 'round';
     polys.forEach(poly => {
       ctx.beginPath();
@@ -137,5 +123,24 @@ function buildMosaic(covers, size, seed) {
     });
 
     return canvas;
+  });
+}
+
+// ── A mix's cover, made once and kept ─────────────────────────────────────────
+// mosHTML gives the tag to put in the page; mosFill puts the picture in once it is made.
+const MOS = {};
+const _mosEsc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+function mosHTML(id, covers, attrs = '') {
+  const m = MOS[id] = MOS[id] || { covers: covers || [] };
+  return `<div class="cov mos im" data-mos="${_mosEsc(id)}" ${attrs}>${m.url ? `<img src="${m.url}" alt="">` : ''}</div>`;
+}
+function mosFill() {
+  document.querySelectorAll('[data-mos]:empty').forEach(el => {
+    const id = el.dataset.mos, m = MOS[id];
+    if (!m) return;
+    m.making = m.making || buildMosaic(m.covers, 380, String(id)).then(c => { m.url = c.toDataURL('image/jpeg', 0.9); });
+    m.making.then(() => {
+      document.querySelectorAll('[data-mos]:empty').forEach(e => { if (e.dataset.mos === id) e.innerHTML = `<img src="${m.url}" alt="">`; });
+    }).catch(() => {});
   });
 }
