@@ -218,18 +218,19 @@ async function guestInvite(){const url=GU.link;if(!url)return;GU.ask='';
 async function guestOut(id){if(GU.busy)return;if(GU.ask!==id){GU.ask=id;guestCard();return;}
  GU.busy=true;GU.msg=['...','SAVING'];guestCard();try{const r=await fetch('/api/guests/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});if(!r.ok)throw 0;GU.list=(await r.json()).guests||[];GU.msg=['REMOVED','THEY ARE SIGNED OUT NOW'];}catch(e){GU.msg=['NOT REMOVED','GOOGLE DRIVE DID NOT ANSWER'];}GU.busy=false;GU.ask='';guestCard();}
 /* ---------- events ---------- */
+let DRAG=false;// a finger is on the drum
 function bindLib(){
  $('#gk').onclick=e=>{const b=e.target.closest('[data-g]');if(!b||S.busy)return;tick(1200);setGenre(+b.dataset.g);};
  $('#q').oninput=e=>{S.q=e.target.value;rot=0;buildDrum();};
  $('#bPlay').onclick=()=>NEEDL?goLink():playItem(curAl());$('#bShuf').onclick=()=>NEEDL?goLink():shuffle();$('#bSpin').onclick=()=>{if(NEEDL)goLink();else if(!S.busy)openSpin();};
- const w=$('#drumw');let d=null;
- w.onpointerdown=e=>{if(e.target.closest('.lnk'))return;if(S.busy)return;cancelAnimationFrame(anim);w.setPointerCapture(e.pointerId);d={y:e.clientY,r0:rot,pts:[[performance.now(),e.clientY]],mv:false,tgt:e.target};w.style.cursor='grabbing';};
+ const w=$('#drumw');let d=null;DRAG=false;
+ w.onpointerdown=e=>{if(e.target.closest('.lnk'))return;if(S.busy)return;cancelAnimationFrame(anim);w.setPointerCapture(e.pointerId);DRAG=true;d={y:e.clientY,r0:rot,pts:[[performance.now(),e.clientY]],mv:false,tgt:e.target};w.style.cursor='grabbing';};
  w.onpointermove=e=>{if(!d)return;const dy=e.clientY-d.y;if(Math.abs(dy)>6)d.mv=true;if(d.mv&&L.length){setRot(d.r0-dy/PITCH);d.pts.push([performance.now(),e.clientY]);if(d.pts.length>6)d.pts.shift();}};
- w.onpointerup=e=>{if(!d)return;w.style.cursor='grab';const dd=d;d=null;
+ w.onpointerup=e=>{DRAG=false;if(!d)return;w.style.cursor='grab';const dd=d;d=null;
   if(!dd.mv){const it=dd.tgt.closest&&dd.tgt.closest('.it');if(it){const i=+it.dataset.i,n=L.length;let k=md(i-Math.round(rot),n);if(k>n/2)k-=n;if(k===0)playItem(L[i]);else animTo(Math.round(rot)+k,380);}return;}
   const p=dd.pts,a=p[0],b=p[p.length-1],v=(b[0]-a[0])>0?-(b[1]-a[1])/PITCH/((b[0]-a[0])/1000):0;
   animTo(Math.round(rot+Math.max(-6,Math.min(6,v))*.3),520,t=>1-Math.pow(1-t,4));};
- w.onpointercancel=()=>{d=null;};
+ w.onpointercancel=()=>{DRAG=false;d=null;};
  w.onwheel=e=>{if(S.busy||!L.length)return;e.preventDefault();animTo(Math.round(rot)+Math.sign(e.deltaY),240);};
 }
 document.addEventListener('click',e=>{
@@ -245,21 +246,45 @@ async function checkLink(){try{const m=await(await fetch('/api/me')).json();NEED
  const no=/[?&]drive=no\b/.test(location.search);if(no)history.replaceState(null,'','/');
  lcdSet('RC-01','NO DRIVE',no?'NOT CONNECTED':'NO ALBUMS',no?'TICK THE GOOGLE DRIVE BOX':'YOUR MUSIC LIVES IN YOUR DRIVE');
  if(!$('#drumw .lnk'))$('#drumw').insertAdjacentHTML('beforeend',keyCap('l lnk','lib','connect google drive','data-a="link"'));return true;}
+// The last library is kept on this device and shown at once. The server may be asleep, or busy reading Drive, so the
+// fresh one is fetched meanwhile and swapped in if anything changed. Nothing waits for the Spin mixes or the AI.
+const LIBK='rc_lib';
+const forgetLib=()=>{try{localStorage.removeItem(LIBK);}catch(e){}try{navigator.serviceWorker&&navigator.serviceWorker.controller&&navigator.serviceWorker.controller.postMessage({type:'FORGET'});}catch(e){}};
+// asks again while the server is waking up; anything that isn't our own JSON answer means it isn't there yet
+async function getJ(url,ms=100000){const t0=performance.now();for(;;){let r=null;try{r=await fetch(url,{headers:{accept:'application/json'}});}catch(e){}
+ if(r&&/json/.test(r.headers.get('content-type')||'')){if(r.ok)return r.json();const er=new Error('SERVER '+r.status);er.status=r.status;throw er;}
+ if(r&&r.status<500&&!r.ok){const er=new Error('SERVER '+r.status);er.status=r.status;throw er;}
+ if(performance.now()-t0>ms)throw new Error('OFFLINE');await wait(2500);}}
+const cntTxt=()=>AL.length+(AL.length===1?' album':' albums');
+function setLib(al){const g=S.gi<MIXI?GEN[S.gi]:S.gi===MIXI?'MIXES':'FAVS',cur=curAl();AL=al;
+ GEN=['ALL',...[...new Set(AL.map(a=>a.g).filter(Boolean))].sort(),'MIXES','FAVS'];MIXI=GEN.length-2;FAVI=GEN.length-1;S.gi=g==='MIXES'?MIXI:g==='FAVS'?FAVI:Math.max(0,GEN.indexOf(g));
+ const q=$('#q'),typing=q&&document.activeElement===q,at=q?q.selectionStart:0;
+ $('#app').innerHTML=libHTML();bindLib();READY=true;$('#cnt').textContent=cntTxt();
+ document.querySelectorAll('#gk [data-g]').forEach(k=>k.classList.toggle('on',+k.dataset.g===S.gi));setGLabel();
+ const L2=list(),i=cur?L2.findIndex(a=>a.id===cur.id):0;rot=Math.max(0,i);buildDrum();
+ if(typing){const n=$('#q');n.focus({preventScroll:true});try{n.setSelectionRange(at,at);}catch(e){}}
+ if(GP.want){GP.want=false;gpOpen();}}
+const libFree=()=>!S.busy&&!GP.open&&GP.id==null&&!DRAG&&$('#spin').className!=='on';// nobody's hand is on it
 async function init(){
- $('#app').innerHTML=libHTML();applyPal(S.pal);
- try{const r=await fetch('/api/ai-key');if(r.ok)AIK=await r.json();}catch(e){}
- try{const r=await fetch('/api/me');if(r.ok)ME=await r.json();}catch(e){}
+ const saved=lsGet(LIBK,null);$('#app').innerHTML=libHTML();applyPal(S.pal);
+ let shown='';if(saved&&saved.v===1&&Array.isArray(saved.al)&&saved.al.length){ME=saved.me||{};shown=JSON.stringify(saved.al);setLib(saved.al);}
+ else lcdSet('RC-01','LIBRARY','LOADING','ONE MOMENT');
+ let done=false;setTimeout(()=>{if(done)return;const c=$('#cnt');if(c)c.textContent='waking up';if(!shown&&!GP.want)lcdSet('RC-01','LIBRARY','WAKING UP','UP TO A MINUTE AFTER A BREAK');},4000);
+ const albums=getJ('/api/albums').then(a=>({a}),e=>({e})),me=getJ('/api/me').catch(()=>null);
+ getJ('/api/ai-key').then(k=>{AIK=k;swapKey('#gk .aik',aiKey());}).catch(()=>{});
+ const m=await me;
+ if(m){if(m.multiTenant&&!m.email){forgetLib();location.href='/login.html';return;}
+  if(saved&&saved.me&&m.email!==saved.me.email){forgetLib();shown='';READY=false;AL=[];S.gi=0;$('#app').innerHTML=libHTML();lcdSet('RC-01','LIBRARY','LOADING','ONE MOMENT');}
+  ME=m;if(m.owner&&!$('.hdb'))$('.hd').insertAdjacentHTML('beforeend','<button class="hdb" data-a="guests">guests</button>');else if(!m.owner&&$('.hdb'))$('.hdb').remove();}
+ const {a,e}=await albums;done=true;
+ if(e&&e.status===401){forgetLib();location.href='/login.html';return;}
+ if(e){if(shown)$('#cnt').textContent='saved copy';else{READY=true;lcdSet('RC-01','ERROR','CANNOT LOAD',esc(e.message||'OFFLINE'));}}
+ else{const al=a.filter(x=>!x.hidden).map(mapAlbum).filter(x=>x.g.toLowerCase()!=='developer'),now=JSON.stringify(al);
+  if(al.length)lsSet(LIBK,{v:1,me:{email:ME.email,owner:!!ME.owner,multiTenant:!!ME.multiTenant},al});else forgetLib();
+  if(now!==shown){while(!libFree())await wait(400);setLib(al);}else $('#cnt').textContent=cntTxt();
+  if(!al.length&&!await checkLink())lcdSet('RC-01','EMPTY','NO ALBUMS','<a href="/upload" style="color:inherit">+ ADD ALBUM</a>');}
  loadDisc();
- let albums=[],bad='';try{const r=await fetch('/api/albums');if(!r.ok)throw new Error('SERVER '+r.status);albums=await r.json();}catch(e){bad=e.message||'OFFLINE';}
- AL=albums.filter(a=>!a.hidden).map(mapAlbum);
- const gs=[...new Set(AL.map(a=>a.g).filter(g=>g&&g.toLowerCase()!=='developer'))].sort();
- AL=AL.filter(a=>a.g.toLowerCase()!=='developer');
- GEN=['ALL',...gs,'MIXES','FAVS'];MIXI=GEN.length-2;FAVI=GEN.length-1;
- $('#app').innerHTML=libHTML();bindLib();applyPal(S.pal);
- await Promise.all([loadAll(),fetchSaved(),fetchBatch()]);
- $('#cnt').textContent=AL.length+(AL.length===1?' album':' albums');
- READY=true;setGenre(0);if(GP.want){GP.want=false;gpOpen();}
- if(bad)lcdSet('RC-01','ERROR','CANNOT LOAD',esc(bad));
- else if(!AL.length&&!await checkLink()){lcdSet('RC-01','EMPTY','NO ALBUMS','<a href="/upload" style="color:inherit">+ ADD ALBUM</a>');}
+ // the mixes need these; whoever is looking at them sees them arrive
+ const mixes=()=>{if(S.gi===MIXI&&libFree())buildDrum();};loadAll().then(mixes);fetchSaved().then(mixes);fetchBatch().then(mixes);
 }
 init();

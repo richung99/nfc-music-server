@@ -13,6 +13,16 @@ module.exports = function driveLibrary(driveForUser, { isLinkError = () => false
   const router = express.Router();
   const cache = new Map(); // userId -> { at, promise }
 
+  const metas = new Map(); // album.json file id -> { mod, promise }: read once, and again only when the file has changed
+
+  // Runs fn over the list, at most n at a time
+  async function pool(list, n, fn) {
+    const out = new Array(list.length);
+    let i = 0;
+    await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const k = i++; out[k] = await fn(list[k]); } }));
+    return out;
+  }
+
   const quote = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
   async function listAll(drive, q) {
@@ -20,7 +30,7 @@ module.exports = function driveLibrary(driveForUser, { isLinkError = () => false
     let pageToken;
     do {
       const { data } = await drive.files.list({
-        q, pageToken, pageSize: 1000, fields: 'nextPageToken, files(id, name, mimeType, parents)',
+        q, pageToken, pageSize: 1000, fields: 'nextPageToken, files(id, name, mimeType, parents, modifiedTime)',
       });
       files.push(...(data.files || []));
       pageToken = data.nextPageToken;
@@ -43,15 +53,13 @@ module.exports = function driveLibrary(driveForUser, { isLinkError = () => false
       `'${quote(rootId)}' in parents and mimeType = '${FOLDER_TYPE}' and trashed = false`);
     const albums = new Map();
     // Query the files of 25 albums at a time to keep the request count low.
-    for (let i = 0; i < folders.length; i += 25) {
-      const group = folders.slice(i, i + 25);
-      const parents = group.map(f => `'${f.id}' in parents`).join(' or ');
-      const files = await listAll(drive, `(${parents}) and trashed = false`);
-      for (const folder of group) {
-        const byName = new Map(files.filter(f => f.parents.includes(folder.id)).map(f => [f.name, f.id]));
-        if (byName.has('album.json')) albums.set(folder.name, { files: byName, meta: null });
-      }
-    }
+    const groups = [];
+    for (let i = 0; i < folders.length; i += 25) groups.push(folders.slice(i, i + 25));
+    const found = await Promise.all(groups.map(g => listAll(drive, `(${g.map(f => `'${f.id}' in parents`).join(' or ')}) and trashed = false`)));
+    groups.forEach((group, i) => group.forEach(folder => {
+      const inside = found[i].filter(f => f.parents.includes(folder.id)), json = inside.find(f => f.name === 'album.json');
+      if (json) albums.set(folder.name, { files: new Map(inside.map(f => [f.name, f.id])), mod: json.modifiedTime });
+    }));
     return albums;
   }
 
@@ -64,20 +72,30 @@ module.exports = function driveLibrary(driveForUser, { isLinkError = () => false
     return promise;
   }
 
+  // The library, Spin and discover all ask for every album at the same moment; they share one read of each.
+  function metaOf(user, entry) {
+    const id = entry.files.get('album.json'), hit = metas.get(id);
+    if (hit && hit.mod === entry.mod) return hit.promise;
+    const read = () => driveForUser(user).files.get({ fileId: id, alt: 'media' }, { responseType: 'text' });
+    const busy = e => [403, 429, 500, 503].includes(Number(e.code || e.response?.status)) && !isLinkError(e);
+    const promise = read()
+      .catch(e => { if (!busy(e)) throw e; return new Promise(r => setTimeout(r, 800)).then(read); }) // Drive asked us to slow down: once more
+      .then(({ data }) => (typeof data === 'string' ? JSON.parse(data.replace(/^\uFEFF/, '')) : data));
+    metas.set(id, { mod: entry.mod, promise });
+    promise.catch(() => { if (metas.get(id)?.promise === promise) metas.delete(id); });
+    return promise;
+  }
+
   async function loadAlbum(user, id) {
     const entry = (await indexFor(user)).get(id);
     if (!entry) return null;
-    if (!entry.meta) {
-      const { data } = await driveForUser(user).files.get(
-        { fileId: entry.files.get('album.json'), alt: 'media' }, { responseType: 'text' });
-      entry.meta = typeof data === 'string' ? JSON.parse(data.replace(/^﻿/, '')) : data;
-    }
+    const meta = await metaOf(user, entry);
     const base = `/audio/${encodeURIComponent(id)}`;
     return {
-      ...entry.meta,
+      ...meta,
       id,
       cover: `${base}/cover.jpg`,
-      tracks: entry.meta.tracks.map(t => ({ ...t, url: `${base}/${t.file}` })),
+      tracks: meta.tracks.map(t => ({ ...t, url: `${base}/${t.file}` })),
     };
   }
 
@@ -99,10 +117,7 @@ module.exports = function driveLibrary(driveForUser, { isLinkError = () => false
 
   async function listAlbums(user) {
     const ids = [...(await indexFor(user)).keys()];
-    const albums = [];
-    for (let i = 0; i < ids.length; i += 8) {
-      albums.push(...await Promise.all(ids.slice(i, i + 8).map(id => loadAlbum(user, id))));
-    }
+    const albums = await pool(ids, 24, id => loadAlbum(user, id));
     return albums.filter(Boolean);
   }
   router.listAlbums = listAlbums;

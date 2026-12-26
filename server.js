@@ -487,6 +487,7 @@ app.use('/radio', express.static(path.join(__dirname, 'public', 'radio'), {
 // The flat retro UI is the default home screen. The previous arcade-style
 // library stays available at /classic as a fallback.
 app.get('/', (req, res) => {
+  res.set('x-rc', '1'); // tells the service worker this page came from us, not from the host's waking-up screen
   res.sendFile(path.join(__dirname, 'public', 'flat.html'));
 });
 app.get('/classic', (req, res) => {

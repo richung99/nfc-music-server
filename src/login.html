@@ -31,6 +31,8 @@ const $=s=>document.querySelector(s);
 let pal=0;try{pal=JSON.parse(localStorage.getItem('rc_pal'))||0;}catch(e){}if(!PAL[pal])pal=0;
 // ?error= comes back from Google: access_denied means they backed out themselves
 const err=new URLSearchParams(location.search).get('error');
+// signed out here: the next person starts clean
+try{localStorage.removeItem('rc_lib');navigator.serviceWorker&&navigator.serviceWorker.controller&&navigator.serviceWorker.controller.postMessage({type:'FORGET'});}catch(e){}
 const inv=new URLSearchParams(location.search).has('invited');
 const say=inv?['INVITED','COME ON IN','SIGN IN, THEN TICK THE GOOGLE DRIVE BOX']:!err?['ASLEEP','SIGN IN TO WAKE','THEN TICK THE GOOGLE DRIVE BOX']:err==='access_denied'?['TRY AGAIN','NOT SIGNED IN','GOOGLE SAYS IT WAS CANCELLED']:err==='not_invited'?['GUESTS ONLY','NOT LET IN','ASK FOR AN INVITE LINK']:/^invite_/.test(err)?['OLD LINK',"LINK WON'T WORK",'ASK FOR A NEW INVITE LINK']:['TRY AGAIN','NOT SIGNED IN','SOMETHING WENT WRONG'];
 const Z='<path d="M0 0h5v1h-1v1h-1v1h-1v1h3v1h-5v-1h1v-1h1v-1h1v-1h-3z"/>',off='tabindex="-1" aria-hidden="true"';

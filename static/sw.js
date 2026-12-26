@@ -11,6 +11,10 @@
 const SW_VERSION   = 'retrochung-v1';
 const STATIC_CACHE = `${SW_VERSION}-static`;
 const AUDIO_CACHE   = `${SW_VERSION}-audio`;
+const SHELL_CACHE   = `${SW_VERSION}-shell`;   // the library page itself, so it opens while the server wakes up
+const COVER_CACHE   = `${SW_VERSION}-covers`;
+const COVER_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+const SHELL_WAIT_MS = 1500;
 const META_CACHE    = `${SW_VERSION}-meta`;
 const META_KEY       = '/__meta__/albums.json';
 const CACHE_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24h — adjust as needed
@@ -35,7 +39,7 @@ self.addEventListener('activate', e => {
     caches.keys()
       .then(keys => Promise.all(
         keys
-          .filter(k => k.startsWith('retrochung-') && k !== STATIC_CACHE && k !== AUDIO_CACHE && k !== META_CACHE)
+          .filter(k => k.startsWith('retrochung-') && k !== STATIC_CACHE && ![AUDIO_CACHE, META_CACHE, SHELL_CACHE, COVER_CACHE].includes(k))
           .map(k => caches.delete(k))
       ))
       .then(() => self.clients.claim())
@@ -46,7 +50,22 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
 
-  // Audio and cover images — cache-first (once cached, always serve from cache)
+  if (e.request.mode === 'navigate' && url.pathname === '/' && !url.search && url.origin === self.location.origin) {
+    e.respondWith(libraryPage(e));
+    return;
+  }
+
+  // Covers are kept for every album (the audio cache below only ever holds one album)
+  if (/^\/audio\/[^/]+\/cover\.jpg$/.test(url.pathname)) {
+    e.respondWith(coverImage(e));
+    return;
+  }
+  if (url.pathname.startsWith('/fonts/')) {
+    e.respondWith(cacheFirst(e.request, SHELL_CACHE));
+    return;
+  }
+
+  // Audio — cache-first (once cached, always serve from cache)
   if (url.pathname.startsWith('/audio/')) {
     e.respondWith(cacheFirst(e.request, AUDIO_CACHE));
     return;
@@ -60,6 +79,34 @@ self.addEventListener('fetch', e => {
 
   // Everything else — network only (API calls, gacha, library)
 });
+
+// ── The library page ──────────────────────────────────────────────────────────
+// The host puts the server to sleep when nobody visits, and waking it takes up to a minute. If it hasn't
+// answered within a moment, the last good copy of the page is shown; the request carries on and wakes it.
+// Only our own answers count (x-rc): while waking, the host answers with a loading page of its own.
+async function libraryPage(e) {
+  const cache = await caches.open(SHELL_CACHE), cached = await cache.match('/');
+  const net = fetch(e.request).then(r => {
+    if (r.type === 'opaqueredirect' || r.redirected) { cache.delete('/'); return r; } // signed out
+    if (r.ok && r.headers.get('x-rc')) cache.put('/', r.clone()).catch(() => {});
+    return r;
+  });
+  e.waitUntil(net.catch(() => {}));
+  if (!cached) return net;
+  const ours = net.then(r => (r.type === 'opaqueredirect' || r.redirected || r.headers.get('x-rc') ? r : cached), () => cached);
+  return Promise.race([ours, new Promise(res => setTimeout(() => res(cached), SHELL_WAIT_MS))]);
+}
+
+async function coverImage(e) {
+  const cache = await caches.open(COVER_CACHE), cached = await cache.match(e.request);
+  const load = () => fetch(e.request).then(r => {
+    if (r.status === 200 && /^image\//.test(r.headers.get('content-type') || '')) cache.put(e.request, r.clone()).catch(() => {});
+    return r;
+  });
+  if (!cached) return load().catch(() => new Response('', { status: 503 }));
+  if (Date.now() - new Date(cached.headers.get('date') || 0) > COVER_REFRESH_MS) e.waitUntil(load().catch(() => {}));
+  return cached;
+}
 
 // ── Cache strategies ──────────────────────────────────────────────────────────
 
@@ -152,6 +199,8 @@ async function _evictOtherAlbums(keepAlbumId){
 // ── Message handler ───────────────────────────────────────────────────────────
 // Player sends album data after load so SW can pre-cache all tracks
 self.addEventListener('message', async e => {
+  // someone else signed in, or signed out: nothing of theirs stays behind
+  if (e.data?.type === 'FORGET') { for (const c of [SHELL_CACHE, COVER_CACHE, AUDIO_CACHE, META_CACHE]) await caches.delete(c); return; }
   if (e.data?.type !== 'CACHE_ALBUM') return;
 
   const { albumId, tracks, cover } = e.data;
@@ -177,7 +226,7 @@ self.addEventListener('message', async e => {
 
   const cache = await caches.open(AUDIO_CACHE);
   const coverUrl = `/audio/${albumId}/cover.jpg`;
-  if (cover && !(await cache.match(coverUrl))) {
+  if (cover && !(await caches.match(coverUrl))) {
     fetch(coverUrl).then(r => { if(r.status===200) cache.put(coverUrl, r); }).catch(()=>{});
   }
 
