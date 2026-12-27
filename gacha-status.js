@@ -67,7 +67,7 @@ function loadFlatLibrary() {
     catch (e) { continue; }
 
     // Skip dev/sample albums
-    if (EXCLUDE_GENRES.includes((album.genre || '').toLowerCase())) continue;
+    if (String(album.genre || '').toLowerCase().split(',').some(g => EXCLUDE_GENRES.includes(g.trim()))) continue;
 
     const allTracks = (album.tracks || [])
       .filter(t => (t.duration || 0) >= MIN_TRACK_DURATION_SEC); // drop stingers

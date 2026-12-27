@@ -20,6 +20,8 @@ function showPlayer(){$('#phone').classList.remove('rc-hidden');if(window.RC_sta
 const DIRECT=()=>{$('#lp').classList.add('rc-hidden');showPlayer();};
 const FONT="'LCD Serif','Songti SC','STSong','Noto Serif CJK SC','Source Han Serif SC','SimSun',serif",MONO="'Space Mono',ui-monospace,Menlo,monospace";
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h;};
+// "Jazz, Lo-Fi" is two genres; the little labels have room for one: JAZZ +1
+const gLab=(s,max)=>{const l=[...new Set(String(s||'').toUpperCase().split(',').map(x=>x.trim()).filter(Boolean))],n=l.length>1?' +'+(l.length-1):'';return (l[0]||'OTHER').slice(0,max-n.length)+n;};
 const st={pal:Math.min(PAL.length-1,Math.max(0,lsGet('rc_pal',0)|0)),phase:'idle',t0:0,rot:0,agit:0,u:0,tk:-1,L:12,pw:0};
 let MB=null,AL=[],TI=0,N=1,FROM='';// FROM: owner's first name when the album came from someone else's card
 const elMsg=$('#msg');
@@ -30,12 +32,12 @@ const say=t=>{elMsg.style.display='flex';elMsg.textContent=t;};
  const mbin=fetch(window.RC_MACHINE||'/gacha-machine.bin').then(r=>{if(!r.ok)throw new Error('machine '+r.status);return r.arrayBuffer();}).catch(()=>null);
  try{THREE=await import('three');}catch(e){DIRECT();return;}
  try{const r=await fetch('/api/albums');if(!r.ok)throw new Error('albums '+r.status);const raw=await r.json();
-  AL=raw.map(a=>({id:a.id,title:a.title||a.id,artist:a.artist||'—',genre:(a.genre||'OTHER').toString().toUpperCase(),cover:a.cover||null,hue:hue(a.title||a.id),img:null,ready:false}));
+  AL=raw.map(a=>({id:a.id,title:a.title||a.id,artist:a.artist||'—',genre:a.genre,cover:a.cover||null,hue:hue(a.title||a.id),img:null,ready:false}));
  }catch(e){DIRECT();return;}
  TI=AL.findIndex(a=>a.id===ID);
  // not in your library: it may be someone's album card; it joins the drum for this run only
  if(TI<0){try{const from=new URLSearchParams(location.search).get('from');const r=await fetch(`/api/card/${encodeURIComponent(ID)}${from?`?from=${encodeURIComponent(from)}`:''}`);if(!r.ok)throw 0;const c=await r.json(),a=c.album;
-   if(!c.from){TI=AL.findIndex(x=>x.id===a.id);}else{FROM=String(c.from.name||'').toUpperCase().slice(0,14);AL.push({id:a.id,title:a.title||a.id,artist:a.artist||'—',genre:(a.genre||'OTHER').toString().toUpperCase(),cover:a.cover||null,hue:hue(a.title||a.id),img:null,ready:false});TI=AL.length-1;}}catch(e){}}
+   if(!c.from){TI=AL.findIndex(x=>x.id===a.id);}else{FROM=String(c.from.name||'').toUpperCase().slice(0,14);AL.push({id:a.id,title:a.title||a.id,artist:a.artist||'—',genre:a.genre,cover:a.cover||null,hue:hue(a.title||a.id),img:null,ready:false});TI=AL.length-1;}}catch(e){}}
  // a card for your own album while no Drive is connected: ask once, then come back to this card
  if(TI<0){try{const m=await(await fetch('/api/me')).json();if(m.multiTenant&&m.email&&!m.driveLinked&&!sessionStorage.getItem('rc_drive_ask')){sessionStorage.setItem('rc_drive_ask','1');location.replace('/auth/google?back='+encodeURIComponent(location.pathname+location.search));return;}}catch(e){}}
  if(TI<0||!AL.length){DIRECT();return;}
@@ -109,11 +111,11 @@ const clip=(x,s,w)=>{while(x.measureText(s).width>w&&s.length>3)s=s.slice(0,-1);
 const SC=new Map(),BC=new Map();
 function mkTex(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=ANI;return {c,t};}
 function drawStrip(o,i){const p=P(),a=AL[i],x=o.c.getContext('2d'),W=640,H=140;x.setTransform(1.6,0,0,1.6,0,0);x.fillStyle=p.pn;x.fillRect(0,0,W,H);paintCover(x,a,11,11,118);
- x.textBaseline='alphabetic';x.textAlign='left';x.fillStyle=p.dm;x.font=`700 20px ${MONO}`;x.fillText(String(i+1).padStart(2,'0')+'  '+a.genre,152,38);
+ x.textBaseline='alphabetic';x.textAlign='left';x.fillStyle=p.dm;x.font=`700 20px ${MONO}`;x.fillText(String(i+1).padStart(2,'0')+'  '+gLab(a.genre,34),152,38);
  x.fillStyle=p.tx;x.font=`700 42px ${MONO}`;x.fillText(clip(x,a.title,470),152,84);x.fillStyle=p.dm;x.font=`25px ${MONO}`;x.fillText(clip(x,a.artist,470),152,119);
  x.strokeStyle=p.ln;x.lineWidth=3;x.strokeRect(1.5,1.5,W-3,H-3);o.t.needsUpdate=true;}
 function drawBig(o,i){const p=P(),a=AL[i],x=o.c.getContext('2d'),W=256,H=336;x.setTransform(2,0,0,2,0,0);x.fillStyle=p.pn;x.fillRect(0,0,W,H);paintCover(x,a,14,14,228);
- x.textBaseline='alphabetic';x.fillStyle=p.dm;x.font=`700 17px ${MONO}`;x.textAlign='left';x.fillText(String(i+1).padStart(2,'0'),16,266);x.textAlign='right';x.fillText(a.genre,240,266);
+ x.textBaseline='alphabetic';x.fillStyle=p.dm;x.font=`700 17px ${MONO}`;x.textAlign='left';x.fillText(String(i+1).padStart(2,'0'),16,266);x.textAlign='right';x.fillText(gLab(a.genre,18),240,266);
  x.textAlign='left';x.fillStyle=p.tx;x.font=`700 25px ${MONO}`;x.fillText(clip(x,a.title,224),16,297);x.fillStyle=p.dm;x.font=`15px ${MONO}`;x.fillText(clip(x,a.artist,224),16,321);
  x.strokeStyle=p.ln;x.lineWidth=3;x.strokeRect(1.5,1.5,W-3,H-3);o.t.needsUpdate=true;}
 function stripTex(i){let o=SC.get(i);if(!o){o=mkTex(1024,224);SC.set(i,o);loadCover(AL[i]);drawStrip(o,i);if(SC.size>40){const k=SC.keys().next().value;SC.get(k).t.dispose();SC.delete(k);}}return o.t;}
@@ -134,7 +136,7 @@ function drawLCD(now){const p=P(),a=AL[TI],w=640,h=140;lx.setTransform(1.6,0,0,1
   if(ph==='power'){hdr('RC-01','POWER');big('POWER '+String(Math.round(st.pw*100)).padStart(3,' ')+'%',54);bar(st.pw);}
   else if(ph==='boot'){hdr('RC-01','BOOT');big('SYSTEM CHECK',52);bar(Math.min(1,el/T.boot));}
   else if(ph==='turn'){hdr('RC-01','READY');big('TURN THE DIAL',54);if(D.raw>.02||Math.floor(now/600)%2===0)bar(D.raw/TURN);}
-  else if(ph==='done'){hdr(FROM?('FROM '+FROM):'UNLOCKED',a.genre.slice(0,12));const t=a.title.toUpperCase().slice(0,22);big(t,fit(t));lx.globalAlpha=.72*lv;lx.font=`700 24px ${FONT}`;lx.fillText(a.artist.toUpperCase().slice(0,30),22,122);}
+  else if(ph==='done'){hdr(FROM?('FROM '+FROM):'UNLOCKED',gLab(a.genre,12));const t=a.title.toUpperCase().slice(0,22);big(t,fit(t));lx.globalAlpha=.72*lv;lx.font=`700 24px ${FONT}`;lx.fillText(a.artist.toUpperCase().slice(0,30),22,122);}
   else{const cur=md(Math.round(st.rot),N);const txt={spin:'SEEKING '+String(cur+1).padStart(2,'0')+'/'+String(N).padStart(2,'0'),show:'IN TRANSIT',out:'COLLECT BELOW',open:'OPENING'}[ph]||'';
    hdr('RC-01','BUSY');big(txt,txt.length>10?52:58);bar(ph==='show'?st.u:Math.min(1,el/2500));}}
  lx.globalAlpha=1;lx.fillStyle='rgba(0,0,0,.22)';for(let y=0;y<h;y+=3)lx.fillRect(0,y,w,1);ltex.needsUpdate=true;}

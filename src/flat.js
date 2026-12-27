@@ -31,14 +31,17 @@ function iconURL(sym){const key=SYMBOL_ICON[sym],pi=key&&getPixelatedIcon(key);i
 const iconImg=(sym,px)=>{const u=iconURL(sym);return u?`<img class="px" width="${px}" height="${px}" src="${u}" alt="">`:`<span style="display:inline-block;width:${px}px;height:${px}px"></span>`;};
 /* ---------- data ---------- */
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h;};
-function mapAlbum(a){const g=(a.genre||'OTHER').toString().toUpperCase(),h=hue(a.title||a.id);
- return {id:a.id,t:a.title||a.id,a:a.artist||'—',g,y:a.year||'',cover:a.cover,n:(a.tracks||[]).length,c:[`hsl(${h} 45% 28%)`,`hsl(${(h+50)%360} 40% 14%)`]};}
+// "Jazz, Lo-Fi" is two genres: gs is what albums are matched on, g is the text
+const genres=s=>{const l=[...new Set(String(s||'').toUpperCase().split(',').map(x=>x.trim()).filter(Boolean))];return l.length?l:['OTHER'];};
+const gLab=a=>`<em class="gn">${esc(a.gs[0])}</em>${a.gs.length>1?' +'+(a.gs.length-1):''}`;
+function mapAlbum(a){const gs=genres(a.genre),h=hue(a.title||a.id);
+ return {id:a.id,t:a.title||a.id,a:a.artist||'—',g:gs.join(', '),gs,y:a.year||'',cover:a.cover,n:(a.tracks||[]).length,c:[`hsl(${h} 45% 28%)`,`hsl(${(h+50)%360} 40% 14%)`]};}
 function mapMix(p,isNew){return {mix:true,id:p.id,t:p.name,a:(p.trackCount||0)+' TRACKS',g:'MIX',p,vibe:[p.mood,p.speed,p.setting],isNew};}
 const isSaved=id=>S.saved.some(p=>p.id===id);
 function mixList(){const seen=new Set(),out=[];S.sess.forEach(p=>{if(!seen.has(p.id)){seen.add(p.id);out.push(mapMix(p,!isSaved(p.id)));}});S.saved.forEach(p=>{if(!seen.has(p.id)){seen.add(p.id);out.push(mapMix(p,false));}});return out;}
 const matchQ=a=>!S.q||(a.t+' '+a.a+' '+(a.g||'')).toLowerCase().includes(S.q.toLowerCase());
-const list=()=>S.gi===MIXI?mixList().filter(matchQ):S.gi===FAVI?AL.filter(a=>S.favs.has(a.id)).filter(matchQ):AL.filter(a=>(S.gi===0||a.g===GEN[S.gi])&&matchQ(a));
-const gcount=i=>i===0?AL.length:AL.filter(a=>a.g===GEN[i]).length;
+const list=()=>S.gi===MIXI?mixList().filter(matchQ):S.gi===FAVI?AL.filter(a=>S.favs.has(a.id)).filter(matchQ):AL.filter(a=>(S.gi===0||a.gs.includes(GEN[S.gi]))&&matchQ(a));
+const gcount=i=>i===0?AL.length:AL.filter(a=>a.gs.includes(GEN[i])).length;
 /* ---------- chrome ---------- */
 let AIK={available:false,set:false},ME={};
 /* ---------- activity log (feeds the year-end wrapped; see listening.js) ---------- */
@@ -85,10 +88,10 @@ function lcdSet(l1a,l1b,tt,l3,star){const el=$('#lcd');if(!el)return;
 function lcdTxt(a,b){const t=$('#lcd .tt'),l=$('#lcd .l3');if(t){t.textContent=a;t.className='tt '+(a.length>20?'sm':'');}if(l)l.textContent=b;}
 const starOf=a=>a.mix?isSaved(a.id):S.favs.has(a.id);
 function lcd(a){if(!a){const m=S.gi===FAVI?['NO FAVORITES','TAP THE STAR ON AN ALBUM']:S.gi===MIXI?['NO MIXES YET','PRESS SPIN']:['NO MATCHES','CLEAR SEARCH'];lcdSet('-- / --','EMPTY',m[0],m[1]);return;}
- const i=L.indexOf(a);lcdSet(`${pad(i+1)} / ${pad(L.length)}`,a.mix?(a.isNew?'MIX &middot; NEW':'MIX &middot; SAVED'):`${esc(a.g)}${a.y?' &middot; '+a.y:''}`,esc(a.t).toUpperCase(),a.mix?a.vibe.map(x=>NAMES[x]||'').join(' &middot; '):esc(a.a).toUpperCase(),starOf(a));}
+ const i=L.indexOf(a);lcdSet(`${pad(i+1)} / ${pad(L.length)}`,a.mix?(a.isNew?'MIX &middot; NEW':'MIX &middot; SAVED'):`${gLab(a)}${a.y?' &middot; '+esc(a.y):''}`,esc(a.t).toUpperCase(),a.mix?a.vibe.map(x=>NAMES[x]||'').join(' &middot; '):esc(a.a).toUpperCase(),starOf(a));}
 let msgT;function lcdMsg(a,b){lcdSet('RC-01','MSG',a,b);clearTimeout(msgT);msgT=setTimeout(()=>{if(!S.busy)lcd(curAl());},1600);}
 /* ---------- drum ---------- */
-function buildDrum(){L=list();const cyl=$('#cyl');if(!cyl)return;cyl.innerHTML=L.map((a,i)=>`<div class="it" data-i="${i}"><span class="n">${pad(i+1)}</span>${a.mix?mosHTML(a.id,a.p.covers):cov(a)}<div style="min-width:0"><div class="ti">${esc(a.t)}</div><div class="su">${esc(a.a)}</div></div><span class="g">${a.mix?`<span class="vb">${a.vibe.map(x=>iconImg(x,14)).join('')}</span>${a.isNew?'NEW':''}`:esc(a.g)}</span></div>`).join('');mosFill();cyl.style.transform=`translateZ(${-R}px)`;lastSel=-1;if(rot>=L.length)rot=0;setRot(rot,true);}
+function buildDrum(){L=list();const cyl=$('#cyl');if(!cyl)return;cyl.innerHTML=L.map((a,i)=>`<div class="it" data-i="${i}"><span class="n">${pad(i+1)}</span>${a.mix?mosHTML(a.id,a.p.covers):cov(a)}<div style="min-width:0"><div class="ti">${esc(a.t)}</div><div class="su">${esc(a.a)}</div></div><span class="g">${a.mix?`<span class="vb">${a.vibe.map(x=>iconImg(x,14)).join('')}</span>${a.isNew?'NEW':''}`:gLab(a)}</span></div>`).join('');mosFill();cyl.style.transform=`translateZ(${-R}px)`;lastSel=-1;if(rot>=L.length)rot=0;setRot(rot,true);}
 function setRot(r,force){rot=r;const n=L.length;if(!n){lcd(null);return;}const s=md(Math.round(rot),n);
  document.querySelectorAll('#cyl .it').forEach((e,i)=>{let d=md(i-rot,n);if(d>n/2)d-=n;const ad=Math.abs(d);e.style.transform=`rotateX(${-d*STEP}deg) translateZ(${R}px)`;e.style.opacity=ad>3.4?0:Math.max(0,1-ad*.2);e.style.display=ad>3.6?'none':'';e.classList.toggle('cur',i===s);});
  if(s!==lastSel||force){const moved=lastSel!==-1&&!force;lastSel=s;if(moved){tick();idleT=Date.now();}if(!S.busy)lcd(curAl());}}
@@ -258,7 +261,7 @@ async function getJ(url,ms=100000){const t0=performance.now();for(;;){let r=null
  if(performance.now()-t0>ms)throw new Error('OFFLINE');await wait(2500);}}
 const cntTxt=()=>AL.length+(AL.length===1?' album':' albums');
 function setLib(al){const g=S.gi<MIXI?GEN[S.gi]:S.gi===MIXI?'MIXES':'FAVS',cur=curAl();AL=al;
- GEN=['ALL',...[...new Set(AL.map(a=>a.g).filter(Boolean))].sort(),'MIXES','FAVS'];MIXI=GEN.length-2;FAVI=GEN.length-1;S.gi=g==='MIXES'?MIXI:g==='FAVS'?FAVI:Math.max(0,GEN.indexOf(g));
+ GEN=['ALL',...[...new Set(AL.flatMap(a=>a.gs))].sort(),'MIXES','FAVS'];MIXI=GEN.length-2;FAVI=GEN.length-1;S.gi=g==='MIXES'?MIXI:g==='FAVS'?FAVI:Math.max(0,GEN.indexOf(g));
  const q=$('#q'),typing=q&&document.activeElement===q,at=q?q.selectionStart:0;
  $('#app').innerHTML=libHTML();bindLib();READY=true;$('#cnt').textContent=cntTxt();
  document.querySelectorAll('#gk [data-g]').forEach(k=>k.classList.toggle('on',+k.dataset.g===S.gi));setGLabel();
@@ -268,7 +271,7 @@ function setLib(al){const g=S.gi<MIXI?GEN[S.gi]:S.gi===MIXI?'MIXES':'FAVS',cur=c
 const libFree=()=>!S.busy&&!GP.open&&GP.id==null&&!DRAG&&$('#spin').className!=='on';// nobody's hand is on it
 async function init(){
  const saved=lsGet(LIBK,null);$('#app').innerHTML=libHTML();applyPal(S.pal);
- let shown='';if(saved&&saved.v===1&&Array.isArray(saved.al)&&saved.al.length){ME=saved.me||{};shown=JSON.stringify(saved.al);setLib(saved.al);}
+ let shown='';if(saved&&saved.v===1&&Array.isArray(saved.al)&&saved.al.length){saved.al.forEach(a=>{a.gs=genres(a.g);});ME=saved.me||{};shown=JSON.stringify(saved.al);setLib(saved.al);}
  else lcdSet('RC-01','LIBRARY','LOADING','ONE MOMENT');
  let done=false;setTimeout(()=>{if(done)return;const c=$('#cnt');if(c)c.textContent='waking up';if(!shown&&!GP.want)lcdSet('RC-01','LIBRARY','WAKING UP','UP TO A MINUTE AFTER A BREAK');},4000);
  const albums=getJ('/api/albums').then(a=>({a}),e=>({e})),me=getJ('/api/me').catch(()=>null);
@@ -280,7 +283,7 @@ async function init(){
  const {a,e}=await albums;done=true;
  if(e&&e.status===401){forgetLib();location.href='/login.html';return;}
  if(e){if(shown)$('#cnt').textContent='saved copy';else{READY=true;lcdSet('RC-01','ERROR','CANNOT LOAD',esc(e.message||'OFFLINE'));}}
- else{const al=a.filter(x=>!x.hidden).map(mapAlbum).filter(x=>x.g.toLowerCase()!=='developer'),now=JSON.stringify(al);
+ else{const al=a.filter(x=>!x.hidden).map(mapAlbum).filter(x=>!x.gs.includes('DEVELOPER')),now=JSON.stringify(al);
   if(al.length)lsSet(LIBK,{v:1,me:{email:ME.email,owner:!!ME.owner,multiTenant:!!ME.multiTenant},al});else forgetLib();
   if(now!==shown){while(!libFree())await wait(400);setLib(al);}else $('#cnt').textContent=cntTxt();
   if(!al.length&&!await checkLink())lcdSet('RC-01','EMPTY','NO ALBUMS','<a href="/upload" style="color:inherit">+ ADD ALBUM</a>');}

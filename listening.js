@@ -72,7 +72,7 @@ function clean(e) {
     shuf: pick(+e.shuf, [0, 1]), loop: pick(+e.loop, [0, 1, 2]), vol: num(e.vol, 100),
     dev: pick(e.dev, ['ios', 'android', 'desktop']), pwa: pick(+e.pwa, [0, 1]), off: pick(+e.off, [0, 1]),
     launch: pick(e.launch, ['nfc', 'web']), who: str(e.who, 20) || undefined,
-    genre: str(e.genre, 60) || undefined, year: str(e.year, 10) || undefined,
+    genre: str(e.genre, 200) || undefined, year: str(e.year, 10) || undefined,
     mood: str(e.mood, 20) || undefined, setting: str(e.setting, 20) || undefined,
   };
   for (const k of Object.keys(extra)) if (extra[k] !== undefined) out[k] = extra[k];
@@ -305,7 +305,9 @@ module.exports = function listening({ dir, driveForUser }) {
     const sess = [...sessions.values()];
     const longestSession = sess.reduce((m, x) => (x.minutes > (m ? m.minutes : -1) ? x : m), null);
     const lateNight = all.filter(e => { const h = localParts(e).h; return h >= 0 && h < 5; });
-    const genreRows = tally(all.filter(e => e.genre), e => String(e.genre).toLowerCase(), e => ({ genre: e.genre }));
+    // An album can have several genres ("Jazz, Pop"): a listen counts once for each.
+    const genresOf = s => [...new Map(String(s || '').split(',').map(g => g.trim()).filter(Boolean).map(g => [g.toLowerCase(), g])).values()];
+    const genreRows = tally(all.flatMap(e => genresOf(e.genre).map(genre => ({ ...e, genre }))), e => e.genre.toLowerCase(), e => ({ genre: e.genre }));
     const decadeRows = tally(all.filter(e => /^\d{4}/.test(e.year || '')), e => String(e.year).slice(0, 3) + '0s', e => ({ decade: String(e.year).slice(0, 3) + '0s' }));
     const whoRows = tally(all.filter(e => e.who), e => String(e.who).toLowerCase(), e => ({ who: e.who }));
     const moodRows = tally(all.filter(e => e.mood), e => e.mood, e => ({ mood: e.mood }));
