@@ -41,7 +41,7 @@ addEventListener('pagehide',()=>{try{sessionStorage.setItem('rc_pose',JSON.strin
 try{const p=JSON.parse(sessionStorage.getItem('rc_pose'));if(p&&p[0]&&Date.now()-p[1]<60000){POSE.over=true;POSE.x=POSE.tx=POSE.y=POSE.ty=0;}}catch(e){}
 /* ---------- the phone itself ---------- */
 function deviceLoad(){if(POSE.loading)return;POSE.loading=true;
- Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js'),fetch('/phone.bin?v=2').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}),document.fonts.load('40px PIXEL','RETROCHUNG').catch(()=>{}),document.fonts.load('600 40px RCK','rc-01').catch(()=>{}),document.fonts.load('500 40px RCK','rc-01').catch(()=>{})]).then(([T,buf])=>{
+ Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js'),fetch('/phone.bin?v=2').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}),document.fonts.load('600 40px RCK','rc-01').catch(()=>{}),document.fonts.load('500 40px RCK','rc-01').catch(()=>{})]).then(([T,buf])=>{
  const cv=document.createElement('canvas');cv.id='dev3d';cv.setAttribute('aria-hidden','true');
  const R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'low-power'});R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;
  const {D,W3,H3}=DEVICE,S=new T.Scene(),cam=new T.PerspectiveCamera(2*Math.atan(H3/2/D)*180/Math.PI,W3/H3,D-900,D+900);cam.position.z=D;
@@ -57,7 +57,6 @@ function deviceLoad(){if(POSE.loading)return;POSE.loading=true;
  // the printing on the back, laid out in millimetres on the same 11 mm grid as the panels (left on the drawing is left as you look at it)
  {const K=16,c=document.createElement('canvas');c.width=66*K;c.height=143*K;const x=c.getContext('2d');x.scale(K,K);x.fillStyle='#fff';x.textBaseline='alphabetic';
   const say=(t,px,py,f)=>{x.font=f;x.fillText(t,px,py);},dot=.62;
-  x.font='3.4px PIXEL,monospace';x.fillText('RETROCHUNG',(66-x.measureText('RETROCHUNG').width)/2,138.9);
   ['...XXXXXXXX...','..X........X..','.X.XXXXXXXX.X.','.X.XXXXXXXX.X.','XX.X..XX..X.XX','XX.X..XX..X.XX','XX.XXXXXXXX.XX','XX.XXX..XXX.XX','...XXXXXXXX...','...XXXXXXXX...','...XX.XX.XX...'].forEach((r,j)=>[...r].forEach((q,k)=>{if(q==='X')x.fillRect(46.6+k*dot,101.8+j*dot,dot+.02,dot+.02);}));
   say('rc-01',46.5,122.2,'600 4.6px RCK,system-ui,sans-serif');x.globalAlpha=.62;say('portable jukebox',46.5,125.9,'500 2.15px RCK,system-ui,sans-serif');say('album cards',46.5,128.8,'500 2.15px RCK,system-ui,sans-serif');
   const t=new T.CanvasTexture(c);t.anisotropy=8;const m=new T.Mesh(new T.PlaneGeometry(66/.17,143/.17),new T.MeshBasicMaterial({color:0xb9bdc4,alphaMap:t,transparent:true,depthWrite:false}));m.position.z=-4.47/.17;m.rotation.y=Math.PI;G.add(m);}
