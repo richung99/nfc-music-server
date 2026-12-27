@@ -1,13 +1,13 @@
-/* device.css — on a computer the app runs on the screen of a phone that can be turned round (see device.js). body becomes that
-   screen: always 390 x 844, so every page lays itself out exactly as it does on a real phone. */
+/* device.css — on a computer the app runs on the screen of a handheld that can be turned round (see device.js). body becomes
+   that screen: always 390 x 844, so every page lays itself out exactly as it does on a real phone. */
 @font-face{font-family:PIXEL;src:url(/fonts/pixel.woff2) format('woff2');font-display:block}
 html.desk{overflow:hidden;background:var(--desk,#05080d);cursor:grab}html.desk.spin,html.desk.spin *{cursor:grabbing!important}
-/* a picture of the phone until the real one is ready: one for each of its two resting poses */
-html.desk::before{content:"";position:fixed;z-index:-1;pointer-events:none;left:50%;top:50%;width:560px;height:1040px;margin:-520px 0 0 -280px;background:url(/phone-tilt.webp?v=2) center/100% 100% no-repeat;transform:scale(var(--fit,1))}
-html.desk.front::before{background-image:url(/phone-front.webp?v=2)}html.desk.live::before{display:none}
+/* a picture of it until the real one is ready: one for each of its two resting poses */
+html.desk::before{content:"";position:fixed;z-index:-1;pointer-events:none;left:50%;top:50%;width:640px;height:1160px;margin:-580px 0 0 -320px;background:url(/phone-tilt.webp?v=5) center/100% 100% no-repeat;transform:scale(var(--fit,1))}
+html.desk.front::before{background-image:url(/phone-front.webp?v=5)}html.desk.live::before{display:none}
 #dev3d{position:fixed;z-index:-1;pointer-events:none;left:50%;top:50%}
 html.desk body{position:absolute;left:50%;top:50%;width:390px;height:844px;margin:0;overflow:visible;background:none;cursor:default;transform-origin:0 0;
- transform:scale(var(--fit,1)) perspective(3000px) rotateX(var(--rx,2.5deg)) rotateY(var(--ry,-13deg)) translate3d(-195px,-422px,27px)}
+ transform:scale(var(--fit,1)) perspective(3000px) rotateX(var(--rx,2.5deg)) rotateY(var(--ry,-13deg)) translate3d(-195px,-422px,59.4px)}
 html.desk.away body{visibility:hidden}
 html.desk #phone,html.desk #lp{--w:390px;height:100%;max-width:none;border-radius:48px;clip-path:inset(0 round 48px)}/* the clip holds even where the drum's 3D would escape the rounded corners */
 html.desk .hd{padding-top:30px!important}

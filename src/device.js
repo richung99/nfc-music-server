@@ -1,14 +1,14 @@
-/* device.js — on a computer the page is shown on the glass of a phone (static/phone.bin, made by tools/export-phone.py from the
+/* device.js — on a computer the page is shown on the glass of a handheld (static/phone.bin, made by tools/export-phone.py from the
    3D Builds model). It rests at a slight tilt, faces you while the mouse is over it, and can be dragged round by its frame or
    the wall behind. The phone is drawn by three.js; the page itself is turned by the same two angles in CSS, so they never part.
    Runs in the head, before anything is drawn. A real phone, upright or on its side, never gets any of this. */
-const DEVICE={H:895,W:441,D:3000,REST:[2.5,-13],W3:1060,H3:1180};
+const DEVICE={H:940,W:470,D:3000,SCREEN:844,REST:[2.5,-13],W3:1240,H3:1300};
 const POSE={x:2.5,y:-13,vx:0,vy:0,tx:2.5,ty:-13,over:false,grab:null,raf:0,last:0,draw:null};
 const isDesk=()=>document.documentElement.classList.contains('desk');
 function deviceFit(){const h=document.documentElement,on=innerWidth>=700&&innerHeight>=480;h.classList.toggle('desk',on);
  DEVICE.fit=Math.min(1.4,innerHeight*.93/DEVICE.H,innerWidth*.9/DEVICE.W);h.style.setProperty('--fit',DEVICE.fit.toFixed(4));
- // the rules for short phones look at the window; on the glass the screen is always tall
- for(const s of document.styleSheets){let r;try{r=s.cssRules;}catch(e){continue;}for(const m of r)if(m.media&&(m._was||/max-height/.test(m.media.mediaText))){m._was=m._was||m.media.mediaText;m.media.mediaText=on?'not all':m._was;}}
+ // the rules for short phones look at the window; on the glass it is the screen's own height that counts
+ for(const s of document.styleSheets){let r;try{r=s.cssRules;}catch(e){continue;}for(const m of r)if(m.media&&(m._was||/max-height/.test(m.media.mediaText))){m._was=m._was||m.media.mediaText;m.media.mediaText=!on?m._was:parseFloat(m._was.match(/max-height:\s*([\d.]+)/)[1])>=DEVICE.SCREEN?'all':'not all';}}
  if(on)deviceLoad();if(POSE.size)POSE.size();}
 // the wall behind the phone: nearly black, with a hint of the chosen palette
 function deviceWall(p){document.documentElement.style.setProperty('--desk',`color-mix(in srgb,${p.bg} 34%,#000)`);}
@@ -26,7 +26,7 @@ function poseGo(){if(!isDesk())return;if(matchMedia('(prefers-reduced-motion:red
  if(!POSE.raf){POSE.last=performance.now();POSE.raf=requestAnimationFrame(poseStep);}}
 const poseOver=o=>{if(o!==POSE.over){POSE.over=o;poseGo();}};
 // one fixed area for both poses, so the phone turning under the mouse never changes the answer
-const onPhone=e=>Math.abs(e.clientX-innerWidth/2)<232*DEVICE.fit&&Math.abs(e.clientY-innerHeight/2)<456*DEVICE.fit;
+const onPhone=e=>Math.abs(e.clientX-innerWidth/2)<236*DEVICE.fit&&Math.abs(e.clientY-innerHeight/2)<470*DEVICE.fit;
 addEventListener('pointermove',e=>{if(!isDesk())return;const g=POSE.grab;
  if(g){if(e.pointerId!==g.id)return;const dx=(e.clientX-g.x)*.42,dy=(e.clientY-g.y)*-.42;POSE.y+=dx;POSE.x=Math.max(-65,Math.min(65,POSE.x+dy));g.x=e.clientX;g.y=e.clientY;poseGo();return;}
  if(!e.buttons||e.pointerType==='touch')poseOver(onPhone(e));},true);
@@ -41,7 +41,7 @@ addEventListener('pagehide',()=>{try{sessionStorage.setItem('rc_pose',JSON.strin
 try{const p=JSON.parse(sessionStorage.getItem('rc_pose'));if(p&&p[0]&&Date.now()-p[1]<60000){POSE.over=true;POSE.x=POSE.tx=POSE.y=POSE.ty=0;}}catch(e){}
 /* ---------- the phone itself ---------- */
 function deviceLoad(){if(POSE.loading)return;POSE.loading=true;
- Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js'),fetch('/phone.bin?v=2').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}),document.fonts.load('600 40px RCK','rc-01').catch(()=>{}),document.fonts.load('500 40px RCK','rc-01').catch(()=>{})]).then(([T,buf])=>{
+ Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js'),fetch('/phone.bin?v=5').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}),document.fonts.load('600 40px RCK','rc-01').catch(()=>{}),document.fonts.load('500 40px RCK','rc-01').catch(()=>{})]).then(([T,buf])=>{
  const cv=document.createElement('canvas');cv.id='dev3d';cv.setAttribute('aria-hidden','true');
  const R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'low-power'});R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;
  const {D,W3,H3}=DEVICE,S=new T.Scene(),cam=new T.PerspectiveCamera(2*Math.atan(H3/2/D)*180/Math.PI,W3/H3,D-900,D+900);cam.position.z=D;
@@ -50,16 +50,18 @@ function deviceLoad(){if(POSE.loading)return;POSE.loading=true;
  panel(9,3,1,1.4,9,4,[.92,.96,1]);panel(-9,1,3,2,11,3.4,[1,.98,.95]);panel(0,11,2,12,3,7);panel(-5,7,11,9,5,2.6);panel(0,4,12,12,9,1.7);panel(0,-6,12,12,9,.7);panel(-4,-5,12,8,6,.5);panel(-6,3,-9,3,10,4);panel(7,0,-9,4,12,.42);panel(3.4,5,-10,1.2,5,3);panel(0,-10,0,10,3,2);
  const pm=new T.PMREMGenerator(R);S.environment=pm.fromScene(st,.02).texture;pm.dispose();
  const mk=(c,metalness,roughness,o)=>new T.MeshPhysicalMaterial({color:c,metalness,roughness,...o});
- const M={band:mk(0x3a3b40,1,.27),gap:mk(0x141416,0,.6),glass:mk(0x020203,0,.08,{specularIntensity:.55}),mesh:mk(0x1c1d20,.6,.6),back:mk(0x08090a,.1,.5,{clearcoat:.2,clearcoatRoughness:.4}),well:mk(0x020203,0,.7),key:mk(0xa9adb4,1,.3),lamp:mk(0xd8d5c6,0,.5)};
- const n=new DataView(buf).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))),o=4+n,G=new T.Group(),al=x=>x+(-x&3);
+ const M={body:mk(0xfbecc8,0,.5,{clearcoat:.1,clearcoatRoughness:.5}),door:mk(0xeedcb2,0,.5,{clearcoat:.1,clearcoatRoughness:.5}),glass:mk(0x020203,0,.08,{specularIntensity:.55}),cart:mk(0x58534b,0,.6),bumper:mk(0xb3201c,0,.36,{clearcoat:.3,clearcoatRoughness:.3}),well:mk(0x15120f,0,.8),key:mk(0xa9adb4,1,.3)};
+ const n=new DataView(buf).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))),o=4+n,G=new T.Group(),B=new T.Group(),al=x=>x+(-x&3);
  for(const h of head){let a=o+h.at;const P=Float32Array.from(new Int16Array(buf,a,h.v*3),v=>v/50);a+=al(h.v*6);const N=new Int8Array(buf,a,h.v*3);a+=al(h.v*3);const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3,true));g.setIndex(new T.BufferAttribute(new Uint16Array(buf,a,h.i),1));G.add(new T.Mesh(g,M[h.m]));}
- // the printing on the back, laid out in millimetres on the same 11 mm grid as the panels (left on the drawing is left as you look at it)
- {const K=16,c=document.createElement('canvas');c.width=66*K;c.height=143*K;const x=c.getContext('2d');x.scale(K,K);x.fillStyle='#fff';x.textBaseline='alphabetic';
-  const say=(t,px,py,f)=>{x.font=f;x.fillText(t,px,py);},dot=.62;
-  ['...XXXXXXXX...','..X........X..','.X.XXXXXXXX.X.','.X.XXXXXXXX.X.','XX.X..XX..X.XX','XX.X..XX..X.XX','XX.XXXXXXXX.XX','XX.XXX..XXX.XX','...XXXXXXXX...','...XXXXXXXX...','...XX.XX.XX...'].forEach((r,j)=>[...r].forEach((q,k)=>{if(q==='X')x.fillRect(46.6+k*dot,101.8+j*dot,dot+.02,dot+.02);}));
-  say('rc-01',46.5,122.2,'600 4.6px RCK,system-ui,sans-serif');x.globalAlpha=.62;say('portable jukebox',46.5,125.9,'500 2.15px RCK,system-ui,sans-serif');say('album cards',46.5,128.8,'500 2.15px RCK,system-ui,sans-serif');
-  const t=new T.CanvasTexture(c);t.anisotropy=8;const m=new T.Mesh(new T.PlaneGeometry(66/.17,143/.17),new T.MeshBasicMaterial({color:0xb9bdc4,alphaMap:t,transparent:true,depthWrite:false}));m.position.z=-4.47/.17;m.rotation.y=Math.PI;G.add(m);}
+  g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3,true));g.setIndex(new T.BufferAttribute(new Uint16Array(buf,a,h.i),1));B.add(new T.Mesh(g,M[h.m]));}
+ // it turns about the middle of its own bulk, not about the glass
+ B.position.set(0,0,12);G.add(B);
+ // the printing, drawn in millimetres on flat sheets that lie on the surfaces: w x h, centre x and y, depth, and whether it is on the back
+ const sheet=(w,h,x,y,z,back,k,draw,mat)=>{const c=document.createElement('canvas');c.width=w*k;c.height=h*k;const g=c.getContext('2d');g.scale(k,k);draw(g);const t=new T.CanvasTexture(c);t.anisotropy=8;t.colorSpace=mat?T.SRGBColorSpace:T.NoColorSpace;
+  const m=new T.Mesh(new T.PlaneGeometry(w/.17,h/.17),mat?mat(t):new T.MeshBasicMaterial({color:0x2b2620,alphaMap:t,transparent:true,depthWrite:false}));m.position.set(x/.17,y/.17,z/.17);if(back)m.rotation.y=Math.PI;B.add(m);return{c,g,t,redo(){g.clearRect(0,0,w,h);draw(g);t.needsUpdate=true;if(POSE.draw)POSE.draw();}};};
+ const GHOST=['...XXXXXXXX...','..X........X..','.X.XXXXXXXX.X.','.X.XXXXXXXX.X.','XX.X..XX..X.XX','XX.X..XX..X.XX','XX.XXXXXXXX.XX','XX.XXX..XXX.XX','...XXXXXXXX...','...XXXXXXXX...','...XX.XX.XX...'];
+ const ghost=(g,x,y,d)=>GHOST.forEach((r,j)=>[...r].forEach((q,k)=>{if(q==='X')g.fillRect(x+k*d,y+j*d,d+.02,d+.02);})),F="px RCK,system-ui,sans-serif";
+ sheet(36,20.2,0,12.7,-7.03,true,24,g=>{g.fillStyle='#fff';ghost(g,3.2,4.5,1.02);g.font='600 5'+F;g.fillText('rc-01',20,10.6);g.globalAlpha=.62;g.font='500 1.75'+F;g.fillText('portable jukebox',20.1,14.2);});
  S.add(G);
  POSE.draw=()=>{G.rotation.set(-POSE.x*Math.PI/180,POSE.y*Math.PI/180,0);R.render(S,cam);};
  POSE.size=()=>{const f=DEVICE.fit;if(!isDesk())return;R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setSize(W3*f,H3*f,false);cv.style.cssText=`width:${W3*f}px;height:${H3*f}px;margin:${-H3*f/2}px 0 0 ${-W3*f/2}px`;POSE.draw();};
