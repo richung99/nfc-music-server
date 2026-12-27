@@ -3,7 +3,7 @@
    the wall behind. The phone is drawn by three.js; the page itself is turned by the same two angles in CSS, so they never part.
    Runs in the head, before anything is drawn. A real phone, upright or on its side, never gets any of this. */
 const DEVICE={H:895,W:441,D:3000,REST:[2.5,-13],W3:1060,H3:1180};
-const POSE={x:2.5,y:-13,vx:0,vy:0,tx:2.5,ty:-13,over:false,grab:null,free:0,raf:0,last:0,draw:null};
+const POSE={x:2.5,y:-13,vx:0,vy:0,tx:2.5,ty:-13,over:false,grab:null,raf:0,last:0,draw:null};
 const isDesk=()=>document.documentElement.classList.contains('desk');
 function deviceFit(){const h=document.documentElement,on=innerWidth>=700&&innerHeight>=480;h.classList.toggle('desk',on);
  DEVICE.fit=Math.min(1.4,innerHeight*.93/DEVICE.H,innerWidth*.9/DEVICE.W);h.style.setProperty('--fit',DEVICE.fit.toFixed(4));
@@ -14,26 +14,26 @@ function deviceFit(){const h=document.documentElement,on=innerWidth>=700&&innerH
 function deviceWall(p){document.documentElement.style.setProperty('--desk',`color-mix(in srgb,${p.bg} 34%,#000)`);}
 function posePaint(){const h=document.documentElement,s=h.style,r=Math.PI/180;s.setProperty('--rx',POSE.x.toFixed(3)+'deg');s.setProperty('--ry',POSE.y.toFixed(3)+'deg');
  h.classList.toggle('front',Math.abs(POSE.y)<6.5&&Math.abs(POSE.x)<6);h.classList.toggle('away',Math.cos(POSE.x*r)*Math.cos(POSE.y*r)<.03);if(POSE.draw)POSE.draw();}
-/* where it wants to be: the front while the mouse is over it, otherwise the tilt; after being let go of it stays put a moment */
-function poseAim(){if(POSE.grab||performance.now()<POSE.free)return;const t=POSE.over?[0,0]:DEVICE.REST;POSE.tx=t[0];POSE.ty=t[1]+360*Math.round((POSE.y-t[1])/360);}
-function poseStep(now){const dt=Math.min(.034,(now-POSE.last)/1000||.016);POSE.last=now;poseAim();
- if(POSE.grab||now<POSE.free){// follows the hand; let go of, it coasts to a stop
-  if(!POSE.grab){const f=Math.exp(-3.2*dt);POSE.x=Math.max(-65,Math.min(65,POSE.x+POSE.vx*dt));POSE.y+=POSE.vy*dt;POSE.vx*=f;POSE.vy*=f;}}
- else for(const [p,v,t] of [['x','vx','tx'],['y','vy','ty']]){POSE[v]+=((POSE[t]-POSE[p])*95-POSE[v]*18)*dt;POSE[p]+=POSE[v]*dt;}
- const still=!POSE.grab&&now>=POSE.free&&Math.abs(POSE.tx-POSE.x)+Math.abs(POSE.ty-POSE.y)<.03&&Math.abs(POSE.vx)+Math.abs(POSE.vy)<.3;
+/* where it wants to be: the front while the mouse is over it, otherwise the tilt */
+function poseAim(){if(POSE.grab)return;const t=POSE.over?[0,0]:DEVICE.REST;POSE.tx=t[0];POSE.ty=t[1]+360*Math.round((POSE.y-t[1])/360);}
+function poseStep(now){const gone=Math.min(.25,Math.max(.001,(now-POSE.last)/1000)),n=Math.ceil(gone/.012),dt=gone/n;POSE.last=now;// in small steps, so it takes the same time on a slow computer
+ poseAim();
+ if(!POSE.grab)for(let i=0;i<n;i++)for(const [p,v,t] of [['x','vx','tx'],['y','vy','ty']]){POSE[v]+=((POSE[t]-POSE[p])*190-POSE[v]*26)*dt;POSE[p]+=POSE[v]*dt;}
+ const still=!POSE.grab&&Math.abs(POSE.tx-POSE.x)+Math.abs(POSE.ty-POSE.y)<.03&&Math.abs(POSE.vx)+Math.abs(POSE.vy)<.3;
  if(still){POSE.x=POSE.tx;POSE.y=POSE.ty-360*Math.round(POSE.ty/360);POSE.vx=POSE.vy=0;}
  posePaint();POSE.raf=still?0:requestAnimationFrame(poseStep);}
-function poseGo(){if(!isDesk())return;if(matchMedia('(prefers-reduced-motion:reduce)').matches&&!POSE.grab&&performance.now()>=POSE.free){poseAim();POSE.x=POSE.tx;POSE.y=POSE.ty;posePaint();return;}
+function poseGo(){if(!isDesk())return;if(matchMedia('(prefers-reduced-motion:reduce)').matches&&!POSE.grab){poseAim();POSE.x=POSE.tx;POSE.y=POSE.ty;posePaint();return;}
  if(!POSE.raf){POSE.last=performance.now();POSE.raf=requestAnimationFrame(poseStep);}}
 const poseOver=o=>{if(o!==POSE.over){POSE.over=o;poseGo();}};
 // one fixed area for both poses, so the phone turning under the mouse never changes the answer
 const onPhone=e=>Math.abs(e.clientX-innerWidth/2)<232*DEVICE.fit&&Math.abs(e.clientY-innerHeight/2)<456*DEVICE.fit;
 addEventListener('pointermove',e=>{if(!isDesk())return;const g=POSE.grab;
- if(g){if(e.pointerId!==g.id)return;const dt=Math.max(.008,(e.timeStamp-g.t)/1000),dx=(e.clientX-g.x)*.42,dy=(e.clientY-g.y)*-.42;POSE.y+=dx;POSE.x=Math.max(-65,Math.min(65,POSE.x+dy));POSE.vy=POSE.vy*.6+dx/dt*.4;POSE.vx=POSE.vx*.6+dy/dt*.4;Object.assign(g,{x:e.clientX,y:e.clientY,t:e.timeStamp});poseGo();return;}
+ if(g){if(e.pointerId!==g.id)return;const dx=(e.clientX-g.x)*.42,dy=(e.clientY-g.y)*-.42;POSE.y+=dx;POSE.x=Math.max(-65,Math.min(65,POSE.x+dy));g.x=e.clientX;g.y=e.clientY;poseGo();return;}
  if(!e.buttons||e.pointerType==='touch')poseOver(onPhone(e));},true);
 addEventListener('pointerdown',e=>{if(!isDesk()||e.button)return;if(e.target!==document.documentElement&&e.target!==document.body){if(e.pointerType==='touch')poseOver(true);return;}
- e.preventDefault();POSE.grab={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp};POSE.vx=POSE.vy=0;try{document.documentElement.setPointerCapture(e.pointerId);}catch(x){}document.documentElement.classList.add('spin');poseGo();},true);
-const poseDrop=e=>{const g=POSE.grab;if(!g||e.pointerId!==g.id)return;POSE.grab=null;if(e.timeStamp-g.t>80)POSE.vx=POSE.vy=0;POSE.free=performance.now()+2200;POSE.over=e.type==='pointerup'&&onPhone(e);document.documentElement.classList.remove('spin');poseGo();};
+ e.preventDefault();POSE.grab={id:e.pointerId,x:e.clientX,y:e.clientY};POSE.vx=POSE.vy=0;try{document.documentElement.setPointerCapture(e.pointerId);}catch(x){}document.documentElement.classList.add('spin');poseGo();},true);
+// it only turns while it is held: let go, and it returns to the front or to the tilt, depending on where the mouse is
+const poseDrop=e=>{const g=POSE.grab;if(!g||e.pointerId!==g.id)return;POSE.grab=null;POSE.vx=POSE.vy=0;POSE.over=e.type==='pointerup'&&onPhone(e);document.documentElement.classList.remove('spin');poseGo();};
 addEventListener('pointerup',poseDrop,true);addEventListener('pointercancel',poseDrop,true);
 document.addEventListener('mouseleave',()=>{if(!POSE.grab)poseOver(false);});
 // the next page picks the phone up the way this one left it
