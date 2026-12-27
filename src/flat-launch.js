@@ -32,7 +32,8 @@ const say=t=>{elMsg.style.display='flex';elMsg.textContent=t;};
  const mbin=fetch(window.RC_MACHINE||'/gacha-machine.bin').then(r=>{if(!r.ok)throw new Error('machine '+r.status);return r.arrayBuffer();}).catch(()=>null);
  try{THREE=await import('three');}catch(e){DIRECT();return;}
  try{const r=await fetch('/api/albums');if(!r.ok)throw new Error('albums '+r.status);const raw=await r.json();
-  AL=raw.map(a=>({id:a.id,title:a.title||a.id,artist:a.artist||'—',genre:a.genre,cover:a.cover||null,hue:hue(a.title||a.id),img:null,ready:false}));
+  const az=new Intl.Collator('en',{sensitivity:'base',numeric:true,ignorePunctuation:true}); // same order as the library
+  AL=[...raw].sort((a,b)=>az.compare(a.title||a.id,b.title||b.id)||az.compare(a.artist||'—',b.artist||'—')).map(a=>({id:a.id,title:a.title||a.id,artist:a.artist||'—',genre:a.genre,cover:a.cover||null,hue:hue(a.title||a.id),img:null,ready:false}));
  }catch(e){DIRECT();return;}
  TI=AL.findIndex(a=>a.id===ID);
  // not in your library: it may be someone's album card; it joins the drum for this run only

@@ -260,7 +260,9 @@ async function getJ(url,ms=100000){const t0=performance.now();for(;;){let r=null
  if(r&&r.status<500&&!r.ok){const er=new Error('SERVER '+r.status);er.status=r.status;throw er;}
  if(performance.now()-t0>ms)throw new Error('OFFLINE');await wait(2500);}}
 const cntTxt=()=>AL.length+(AL.length===1?' album':' albums');
-function setLib(al){const g=S.gi<MIXI?GEN[S.gi]:S.gi===MIXI?'MIXES':'FAVS',cur=curAl();AL=al;
+// always A to Z by title: capitals and accents don't matter, and 2 comes before 10
+const AZ=new Intl.Collator('en',{sensitivity:'base',numeric:true,ignorePunctuation:true}),byName=(a,b)=>AZ.compare(a.t,b.t)||AZ.compare(a.a,b.a);
+function setLib(al){const g=S.gi<MIXI?GEN[S.gi]:S.gi===MIXI?'MIXES':'FAVS',cur=curAl();AL=[...al].sort(byName);
  GEN=['ALL',...[...new Set(AL.flatMap(a=>a.gs))].sort(),'MIXES','FAVS'];MIXI=GEN.length-2;FAVI=GEN.length-1;S.gi=g==='MIXES'?MIXI:g==='FAVS'?FAVI:Math.max(0,GEN.indexOf(g));
  const q=$('#q'),typing=q&&document.activeElement===q,at=q?q.selectionStart:0;
  $('#app').innerHTML=libHTML();bindLib();READY=true;$('#cnt').textContent=cntTxt();
