@@ -1,5 +1,4 @@
 /* the loading screen between the library and the player: the name in pixel letters and one small bar, nothing else */
-@font-face{font-family:PIXEL;src:url(/fonts/pixel.woff2) format('woff2');font-display:block}
 #boot{position:absolute;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--tx);transition:opacity .22s;-webkit-user-select:none;user-select:none}
 #boot.off{opacity:0;pointer-events:none}
 #boot>div{display:flex;flex-direction:column;align-items:center;gap:30px}
