@@ -3,8 +3,8 @@
 @font-face{font-family:PIXEL;src:url(/fonts/pixel.woff2) format('woff2');font-display:block}
 html.desk{overflow:hidden;background:var(--desk,#05080d);cursor:grab}html.desk.spin,html.desk.spin *{cursor:grabbing!important}
 /* a picture of the phone until the real one is ready: one for each of its two resting poses */
-html.desk::before{content:"";position:fixed;z-index:-1;pointer-events:none;left:50%;top:50%;width:560px;height:1040px;margin:-520px 0 0 -280px;background:url(/phone-tilt.webp?v=1) center/100% 100% no-repeat;transform:scale(var(--fit,1))}
-html.desk.front::before{background-image:url(/phone-front.webp?v=1)}html.desk.live::before{display:none}
+html.desk::before{content:"";position:fixed;z-index:-1;pointer-events:none;left:50%;top:50%;width:560px;height:1040px;margin:-520px 0 0 -280px;background:url(/phone-tilt.webp?v=2) center/100% 100% no-repeat;transform:scale(var(--fit,1))}
+html.desk.front::before{background-image:url(/phone-front.webp?v=2)}html.desk.live::before{display:none}
 #dev3d{position:fixed;z-index:-1;pointer-events:none;left:50%;top:50%}
 html.desk body{position:absolute;left:50%;top:50%;width:390px;height:844px;margin:0;overflow:visible;background:none;cursor:default;transform-origin:0 0;
  transform:scale(var(--fit,1)) perspective(3000px) rotateX(var(--rx,2.5deg)) rotateY(var(--ry,-13deg)) translate3d(-195px,-422px,27px)}
