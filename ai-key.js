@@ -61,7 +61,7 @@ class AiKeyError extends Error { constructor(code, msg, status) { super(msg); th
 async function post(p, url, headers, payload) {
   let res;
   try {
-    res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(payload), signal: AbortSignal.timeout(30000) });
+    res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(payload), signal: AbortSignal.timeout(60000) });
   } catch (e) { throw new AiKeyError('failed', `Could not reach ${p.name}.`); }
   const body = await res.json().catch(() => ({}));
   const err = Array.isArray(body) ? body[0] && body[0].error : body && body.error;

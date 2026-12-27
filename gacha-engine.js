@@ -245,6 +245,24 @@ function cleanTitle(title) {
     .trim();
 }
 
+// ─── How mixes are named (shared by both naming prompts) ─────────────────────
+// Every mix is a different set of songs, so there is no one kind of title that always works. The model
+// brainstorms several kinds for each mix, then judges them against that mix's songs and picks one.
+const namingRules = n => `Work through each playlist in two steps.
+
+1. BRAINSTORM. Look at what is odd, funny or striking about these particular songs sitting next to each other. Then write 5 options that are really different kinds of title, not 5 versions of one idea. For example: a dry 2 or 3 word one, a single loaded word, a long and very specific one, one that plays with capitalization or punctuation, a question or a half finished thought, a deadpan label. Invent other kinds if the songs suggest them.
+2. CHOOSE. Reread the track list and pick the option that fits THIS combination of songs best: the one that would make someone who knows these songs smirk. If a short one and a long one are equally good, take the short one. A long title has to earn its length.
+
+Voice: a note you typed in your phone at 1am, or a thought you had in the shower.
+Do not use artist names, genre names or underscores, and do not describe what the music sounds like.
+Capitalization is yours to play with: mostly lowercase works well, but do whatever the title needs.
+When all ${n} are chosen, read them as a set. If they feel alike in length, shape or joke, swap some for another of their options.
+Respond in English only.`;
+const NAMING_JSON = `Respond with ONLY this JSON object, with the 5 options first and your choice in "name", copied exactly:
+{"playlists":[{"options":["string","string","string","string","string"],"name":"string","description":"string"}]}`;
+// The chosen name, exactly as written: its capitals may be the point. If the choice is missing, the first option will do.
+const chosenName = r => String((r && (r.name || (Array.isArray(r.options) && r.options[0]))) || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+
 // ─── Step 3: name all playlists in one call ───────────────────────────────────
 async function nameAllPlaylists(playlists, combos) {
   // Load recent name history from state
@@ -274,21 +292,16 @@ async function nameAllPlaylists(playlists, combos) {
 
 ${sections}
 ${recentSection}
-Write each name like a note you typed in your phone at 1am, or a thought you had in the shower.
-Do not use artist names, genre names, underscores, hyphens, or describe what the music sounds like.
-All ${playlists.length} must be structurally different. One must be unexpected.
-Mostly lowercase, 2-8 words. ALL CAPS for one or two words MAX.
-Respond in English only.
+${namingRules(playlists.length)}
 
-For the description: look only at the NAME you just wrote. One dry offhand sentence extending the joke. Not poetic. Not about the music.
+For the description: look only at the name you chose. One dry offhand sentence extending the joke. Not poetic. Not about the music.
 
-Respond with ONLY this JSON object:
-{"playlists":[{"name":"string","description":"string"}]}`
+${NAMING_JSON}`
     },
     { role: 'user', content: 'Name all playlists.' }
   ];
 
-  const raw = await callOllama(messages, `Step 3 naming all ${playlists.length} playlists`, { temperature: 0.9, num_predict: 600 }, NAMING_MODEL, false);
+  const raw = await callOllama(messages, `Step 3 naming all ${playlists.length} playlists`, { temperature: 0.9, num_predict: 2400 }, NAMING_MODEL, false);
   const results = Array.isArray(raw) ? raw
     : Array.isArray(raw?.playlists) ? raw.playlists
     : Array.isArray(raw?.names) ? raw.names
@@ -297,14 +310,12 @@ Respond with ONLY this JSON object:
   // Log to reasoning file
   const line = results.map((r, i) => {
     const reasoning = playlists[i]?.reasoning || '(no reasoning)';
-    return `[${new Date().toISOString()}] #${i+1} "${r.name}" (${combos[i]?.mood}/${combos[i]?.speed}/${combos[i]?.setting})\n  ${reasoning}`;
+    return `[${new Date().toISOString()}] #${i+1} "${chosenName(r)}" (${combos[i]?.mood}/${combos[i]?.speed}/${combos[i]?.setting})\n  ${reasoning}`;
   }).join('\n') + '\n\n';
   fs.appendFileSync(REASONING_FILE, line);
 
   const named = results.map(r => ({
-    name: (r.name || 'Untitled Playlist')
-      .replace(/_/g, ' ')
-      .replace(/\b(?![A-Z]{2,})[A-Z][a-z]/g, m => m.toLowerCase()),
+    name: chosenName(r) || 'Untitled Playlist',
     description: r.description || '',
   }));
 
@@ -584,31 +595,27 @@ function claudeNamingPrompt(playlists, recent) {
 
 ${sections}
 ${recentSection}
-Write each name like a note you typed in your phone at 1am, or a thought you had in the shower.
-Do not use artist names, genre names, underscores, hyphens, or describe what the music sounds like.
-All ${playlists.length} must be structurally different. One must be unexpected.
-Mostly lowercase, 2-8 words. ALL CAPS for one or two words MAX.
-Respond in English only.
+${namingRules(playlists.length)}
 
-For the description: look only at the NAME you just wrote. One dry offhand sentence extending the joke. Not poetic. Not about the music.
+For the description: look only at the name you chose. One dry offhand sentence extending the joke. Not poetic. Not about the music.
 
-Respond with ONLY this JSON object:
-{"playlists":[{"name":"string","description":"string"}]}`;
+${NAMING_JSON}`;
 }
 async function nameBatchWithKey(userKey, batch, aiKey) {
   const aiKeys = require('./ai-key');
   batch.aiTried = true;
   try {
     const recent = (userNameHistory.get(userKey) || []).slice(-NAME_HISTORY_SIZE);
-    const text = await aiKeys.ask(aiKey, claudeNamingPrompt(batch.playlists, recent), 700);
+    const text = await aiKeys.ask(aiKey, claudeNamingPrompt(batch.playlists, recent), 2400);
     const m = text.match(/\{[\s\S]*\}/);
     const results = JSON.parse(m ? m[0] : text).playlists;
     if (!Array.isArray(results)) throw new Error('unexpected reply');
     const names = [];
     batch.playlists.forEach((p, i) => {
       const r = results[i];
-      if (!r || !r.name) return;
-      p.name = String(r.name).replace(/_/g, ' ').replace(/\b(?![A-Z]{2,})[A-Z][a-z]/g, s => s.toLowerCase()).slice(0, 80);
+      const name = chosenName(r);
+      if (!name) return;
+      p.name = name;
       if (r.description) p.description = String(r.description).slice(0, 200);
       names.push(p.name);
     });
