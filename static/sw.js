@@ -60,7 +60,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(coverImage(e));
     return;
   }
-  if (url.pathname.startsWith('/fonts/')) {
+  if (url.pathname.startsWith('/fonts/') || url.pathname === '/device.webp') {
     e.respondWith(cacheFirst(e.request, SHELL_CACHE));
     return;
   }

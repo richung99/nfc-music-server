@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);const pad=n=>String(n).padStart(2,'0');
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}};const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 const S={pal:lsGet('rc_pal',0)};
-function applyPal(i){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone').style;
+function applyPal(i){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone').style;deviceWall(p);
  st.setProperty('--bg',p.bg);st.setProperty('--pn',p.pn);st.setProperty('--ln',p.ln);st.setProperty('--tx',p.tx);st.setProperty('--dm',p.dm);st.setProperty('--ac',p.ac);st.setProperty('--acfg',p.fg);
  st.setProperty('--lcd',p.lcd);st.setProperty('--lcdbg',p.lb);st.setProperty('--sel',p.sel);st.setProperty('--gr',rgba(p.tx,.035));st.setProperty('--acg',rgba(p.ac,.55));st.setProperty('--acg2',rgba(p.ac,.3));}
 

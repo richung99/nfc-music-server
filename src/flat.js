@@ -7,7 +7,7 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 let AL=[],GEN=['ALL','MIXES','FAVS'],MIXI=1,FAVI=2;
 const S={gi:0,q:'',pal:lsGet('rc_pal',0),busy:false,saved:[],sess:[],favs:new Set(lsGet('rc_favs',[]))};
 /* ---------- palettes ---------- */
-function applyPal(i,say){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone').style;
+function applyPal(i,say){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone').style;deviceWall(p);
  st.setProperty('--bg',p.bg);st.setProperty('--pn',p.pn);st.setProperty('--ln',p.ln);st.setProperty('--tx',p.tx);st.setProperty('--dm',p.dm);st.setProperty('--ac',p.ac);st.setProperty('--acfg',p.fg);
  st.setProperty('--lcd',p.lcd);st.setProperty('--lcdbg',p.lb);st.setProperty('--sel',p.sel);st.setProperty('--gr',rgba(p.tx,.035));st.setProperty('--acg',rgba(p.ac,.55));st.setProperty('--acg2',rgba(p.ac,.3));
  ICON_CACHE={};PIXEL_CACHE={};for(const k in ICOURL)delete ICOURL[k];loadAll().then(()=>{if(!S.busy&&$('#cyl'))buildDrum();});
@@ -102,7 +102,7 @@ const GP={open:false,hv:-1,t:null,id:null,slid:false,want:false};let READY=false
 const gpHelp=()=>GP.id==null?'TAP A GENRE':'SLIDE OR LET GO';
 function gpLcd(){const i=GP.hv,l=$('#gpl');if(!l)return;l.innerHTML=i<0?`<div class="l1"><span>GENRE</span><span>PICK ONE</span></div><div class="tt" style="font-size:22px">${esc(S.gi<MIXI?GEN[S.gi]:'ALL')}</div><div class="l3">${GP.slid?'LET GO TO CANCEL':gpHelp()}</div>`:`<div class="l1"><span>${pad(i+1)} / ${pad(MIXI)}</span><span>${gcount(i)} ALBUM${gcount(i)===1?'':'S'}</span></div><div class="tt" style="font-size:22px">${esc(GEN[i])}</div><div class="l3">LET GO TO SELECT</div>`;}
 function gpOpen(){if(!READY){GP.want=true;lcdSet('RC-01','GENRE','LOADING','ONE MOMENT');return;}if(S.busy||GP.open||MIXI<2)return;let el=$('#gpad');if(!el){el=document.createElement('div');el.id='gpad';$('#phone').appendChild(el);}
- el.style.setProperty('--bb',($('#phone').getBoundingClientRect().bottom-$('#gk').getBoundingClientRect().top)+'px');GP.open=true;GP.hv=-1;GP.slid=false;const n=MIXI;
+ el.style.setProperty('--bb',($('#phone').getBoundingClientRect().bottom-$('#gk').getBoundingClientRect().top)*$('#phone').offsetHeight/$('#phone').getBoundingClientRect().height+'px');GP.open=true;GP.hv=-1;GP.slid=false;const n=MIXI;
  el.innerHTML=`<div class="gp-c"><div class="lcd" id="gpl"></div><div class="gp-grid ${n>24?'dense':''}">${GEN.slice(0,MIXI).map((g,i)=>`<button class="key ${S.gi===i?'on':''}" data-p="${i}"><i></i>${esc(g)}<small>${gcount(i)}</small></button>`).join('')}</div></div>`;
  el.className='on';gpLcd();tick(900,.05,.03);}
 function gpHover(i){if(i===GP.hv)return;if(i>=0)GP.slid=true;GP.hv=i;document.querySelectorAll('#gpad [data-p]').forEach(k=>k.classList.toggle('hv',+k.dataset.p===i));gpLcd();if(i>=0)tick(1100+i*45,.012,.012);}

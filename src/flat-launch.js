@@ -205,7 +205,7 @@ reveal=new THREE.Mesh(new THREE.BoxGeometry(.42,.55,.012),[M.dark,M.dark,M.dark,
    .replace('#include <opaque_fragment>','vec2 fu=vec2(vFP.x,-vFP.y)/6.+.5;float fs=(fu.x>0.&&fu.x<1.&&fu.y>0.&&fu.y<1.)?texture2D(uF,fu).r:1.;outgoingLight*=mix(.06,1.,fs);diffuseColor.a=1.-smoothstep(1.7,4.6,length(vFP-vec2(0.,-.6)));\n#include <opaque_fragment>');};
  const f=new THREE.Mesh(new THREE.PlaneGeometry(11,11),m);f.rotation.x=-Math.PI/2;f.position.y=.0005;f.receiveShadow=true;f.renderOrder=-1;scene.add(f);}
 /* ---------- palette ---------- */
-function applyPal(){const p=P(),s=$('#lp').style;s.setProperty('--bg',p.bg);s.setProperty('--pn',p.pn);s.setProperty('--ln',p.ln);s.setProperty('--tx',p.tx);s.setProperty('--dm',p.dm);s.setProperty('--ac',p.ac);s.setProperty('--acfg',p.fg);
+function applyPal(){const p=P(),s=$('#lp').style;deviceWall(p);s.setProperty('--bg',p.bg);s.setProperty('--pn',p.pn);s.setProperty('--ln',p.ln);s.setProperty('--tx',p.tx);s.setProperty('--dm',p.dm);s.setProperty('--ac',p.ac);s.setProperty('--acfg',p.fg);
  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=p.bg;
  {const h={};_c1.set(p.ac).getHSL(h,THREE.SRGBColorSpace);M.body.color.setHSL(h.h,Math.min(.62,h.s*.62),.24,THREE.SRGBColorSpace);}applyPower();
  hero.userData.tm.color.setHSL(AL[TI].hue/360,.72,.42,THREE.SRGBColorSpace);redrawAll();}

@@ -5,7 +5,7 @@ const S={pal:lsGet('rc_pal',0),busy:false};
 function lcdMsg(a,b){const t=$('#lcd1 .tt'),l=$('#lcd1 .l3');if(!t)return;const o=[t.textContent,l.textContent];t.textContent=a;l.textContent=b;setTimeout(()=>{if(t.isConnected){t.textContent=o[0];l.textContent=o[1];}},1400);}
 function refreshLib(){render(true);}
 /* ---------- palettes ---------- */
-function applyPal(i,say){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone').style;
+function applyPal(i,say){S.pal=i;lsSet('rc_pal',i);const p=PAL[i],st=$('#phone').style;deviceWall(p);
  st.setProperty('--bg',p.bg);st.setProperty('--pn',p.pn);st.setProperty('--ln',p.ln);st.setProperty('--tx',p.tx);st.setProperty('--dm',p.dm);st.setProperty('--ac',p.ac);st.setProperty('--acfg',p.fg);
  st.setProperty('--lcd',p.lcd);st.setProperty('--lcdbg',p.lb);st.setProperty('--sel',p.sel);st.setProperty('--gr',rgba(p.tx,.035));st.setProperty('--acg',rgba(p.ac,.55));st.setProperty('--acg2',rgba(p.ac,.3));
  ICON_CACHE={};PIXEL_CACHE={};for(const k in ICOURL)delete ICOURL[k];loadAll().then(()=>render(true));

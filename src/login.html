@@ -19,10 +19,14 @@
 @media(max-height:700px){.who{width:160px;height:120px;margin-top:64px}.zz{left:148px;width:35px;height:35px}@keyframes zz{0%{transform:translate(-4px,-4px) scale(.4);opacity:0;animation-timing-function:steps(4)}12%{opacity:1;animation-timing-function:steps(7)}48%{transform:translate(16px,-36px) scale(.65);animation-timing-function:steps(8)}82%{opacity:1;animation-timing-function:steps(5)}100%{transform:translate(4px,-92px) scale(1);opacity:0}}}
 @media(max-width:359px){.k.wake svg{width:18px;height:18px}.k.wake span{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.zz{animation:none;opacity:1;transform:translate(0,-6px) scale(.5)}.z1{transform:translate(18px,-50px) scale(.75)}.z2{transform:translate(0,-100px)}}
-</style></head><body>
-<div id="phone"><div id="app"></div></div>
+/* INJECT:device.css */
+</style>
 <script>
 /* INJECT:palette.js */
+/* INJECT:device.js */
+</script></head><body>
+<div id="phone"><div id="app"></div></div>
+<script>
 /* INJECT:keys.js */
 /* INJECT:buddies.js */
 </script>
@@ -40,7 +44,7 @@ $('#app').innerHTML=`<div class="hd"><b>retrochung</b><a class="r" href="/privac
 <div class="lcd nite"><div class="l1"><span>RC-01</span><span>${say[0]}</span></div><div class="bed2"><div class="who"><canvas width="${BW}" height="${BH}"></canvas>${err||inv?'':[0,1,2].map(n=>`<svg class="zz z${n}" viewBox="0 0 5 5" shape-rendering="crispEdges" aria-hidden="true">${Z}</svg>`).join('')}</div></div><div class="tt">${say[1]}</div><div class="l3">${say[2]}</div></div>
 <div class="bed">${keyNum('w2 zzz','all','hold for genre',off)}${keyCap('zzz','mix','mixes',off)}${keyCap('zzz','fav','favs',off)}${keyCap('zzz','neu','discover',off)}${keyCol()}
 ${keyCap('zzz','shuf','shuffle',off)}${keyCap('zzz','spin','spin',off)}<a class="k w4 wake" href="/auth/google">${keySym('pow')}<span>sign in with google</span></a></div>`;
-function paint(){const p=PAL[pal],st=$('#phone').style;for(const [k,v] of Object.entries({bg:p.bg,pn:p.pn,ln:p.ln,tx:p.tx,dm:p.dm,ac:p.ac,acfg:p.fg,lcd:p.lcd,lcdbg:p.lb,sel:p.sel,acg:rgba(p.ac,.55),acg2:rgba(p.ac,.3)}))st.setProperty('--'+k,v);
+function paint(){const p=PAL[pal],st=$('#phone').style;deviceWall(p);for(const [k,v] of Object.entries({bg:p.bg,pn:p.pn,ln:p.ln,tx:p.tx,dm:p.dm,ac:p.ac,acfg:p.fg,lcd:p.lcd,lcdbg:p.lb,sel:p.sel,acg:rgba(p.ac,.55),acg2:rgba(p.ac,.3)}))st.setProperty('--'+k,v);
  const b=preset(PRES[0]);drawBuddy($('canvas'),err||inv?b.play[0]:b.pause[0]);}
 document.addEventListener('click',e=>{if(e.target.closest('[data-a=pal]')){pal=(pal+1)%PAL.length;try{localStorage.setItem('rc_pal',JSON.stringify(pal));}catch(x){}paint();}});
 paint();

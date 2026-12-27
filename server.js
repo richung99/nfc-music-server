@@ -102,7 +102,7 @@ app.use(express.json());
 // /audio and /upload check req.user themselves so they can 401 with JSON
 // instead of redirecting. Not indexed: see public/robots.txt.
 const PUBLIC_PAGES = new Set(['/login.html', '/privacy', '/privacy.html', '/favicon.ico', '/robots.txt']);
-const ASSET_EXT = /\.(css|js|png|jpg|jpeg|gif|svg|ico|wav|mp3|glb|woff2?|map)$/i;
+const ASSET_EXT = /\.(css|js|png|jpg|jpeg|gif|webp|svg|ico|wav|mp3|glb|woff2?|map)$/i;
 app.use((req, res, next) => {
   if (!MULTI_TENANT) return next();
   if (req.path.startsWith('/api/') || req.path.startsWith('/audio/') || req.path.startsWith('/drive-audio/') || req.path.startsWith('/card-audio/') || req.path.startsWith('/upload') || req.path.startsWith('/radio/') || req.path.startsWith('/auth/') || req.path.startsWith('/join/')) return next();
