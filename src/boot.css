@@ -1,11 +1,23 @@
-/* the loading screen between the library and the player: the name in pixel letters and one small bar, nothing else */
-#boot{position:absolute;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--tx);transition:opacity .22s;-webkit-user-select:none;user-select:none}
-#boot.off{opacity:0;pointer-events:none}
-#boot>div{display:flex;flex-direction:column;align-items:center;gap:30px}
-#boot b{display:flex;gap:2px;font:400 24px/1 PIXEL,monospace}
+/* the loading screen between the library and the player: an old picture tube with the name in pixel letters and one small bar.
+   Same phosphor, colour fringes and scanlines as the app's displays, over the whole screen. */
+#boot{position:absolute;inset:0;z-index:80;overflow:hidden;border-radius:inherit;display:flex;align-items:center;justify-content:center;background:#000;color:var(--lcd);-webkit-user-select:none;user-select:none}
+#boot>div{display:flex;flex-direction:column;align-items:center;gap:30px;width:100%;height:100%;justify-content:center;background:radial-gradient(90% 62% at 50% 50%,color-mix(in srgb,var(--lcd) 11%,var(--lcdbg)),var(--lcdbg) 78%);animation:bootf 2.7s steps(1) infinite}
+#boot b{display:flex;gap:2px;font:400 24px/1 PIXEL,monospace;text-shadow:-2px 0 #ff2f6a80,2px 0 #2fe8ff80,0 0 3px var(--lcd),0 0 14px var(--acg)}
 /* the wave moves in whole pixels of the letters (3 px each) */
 #boot i{font-style:normal;animation:bootw 1.6s infinite}
 @keyframes bootw{0%,48%,100%{transform:none}0%{animation-timing-function:steps(3)}18%{transform:translateY(-9px);animation-timing-function:steps(3)}36%{transform:none}}
-#boot p{width:132px;height:6px;margin:0;background:var(--k1);overflow:hidden}
-#boot u{display:block;height:100%;background:var(--ac);transform:scaleX(0);transform-origin:0 0}
-@media(prefers-reduced-motion:reduce){#boot i{animation:none}}
+#boot p{width:132px;height:6px;margin:0;background:color-mix(in srgb,var(--lcd) 20%,#000);box-shadow:0 0 10px var(--acg2)}
+#boot u{display:block;height:100%;background:var(--lcd);transform:scaleX(0);transform-origin:0 0}
+/* scanlines and the colour mask, then the dark curved edges of the glass */
+#boot::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(#0000 0 2px,#00000060 2px 4px),repeating-linear-gradient(90deg,#ff00001f 0 1px,#00ff0014 1px 2px,#0000ff1f 2px 3px)}
+#boot::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;background:radial-gradient(88% 74% at 50% 50%,#0000 52%,#000000c4);box-shadow:inset 0 0 60px #000}
+/* the bright band that rolls down a tube */
+#boot s{position:absolute;left:0;right:0;top:0;height:22%;z-index:1;pointer-events:none;background:linear-gradient(#0000,color-mix(in srgb,var(--lcd) 13%,#0000),#0000);animation:bootr 2.4s linear infinite}
+@keyframes bootr{from{transform:translateY(-110%)}to{transform:translateY(470%)}}
+@keyframes bootf{0%,100%{opacity:1}31%{opacity:.93}33%{opacity:1}64%{opacity:.96}66%{opacity:1}}
+/* on: a line that opens into a picture. off: back to a line, then a dot, with the player already underneath */
+#boot.on{animation:booton .3s cubic-bezier(.2,.8,.3,1)}
+@keyframes booton{0%{clip-path:inset(49.8% 0 49.8% 0);filter:brightness(5)}45%{clip-path:inset(49% 0 49% 0);filter:brightness(4)}100%{clip-path:inset(0);filter:none}}
+#boot.off{pointer-events:none;animation:bootoff .34s cubic-bezier(.4,0,1,1) forwards}
+@keyframes bootoff{0%{clip-path:inset(0);filter:none}55%{clip-path:inset(49.7% 0 49.7% 0);filter:brightness(5);opacity:1}100%{clip-path:inset(49.7% 50% 49.7% 50%);filter:brightness(6);opacity:0}}
+@media(prefers-reduced-motion:reduce){#boot,#boot *{animation:none!important}#boot.off{opacity:0}}
